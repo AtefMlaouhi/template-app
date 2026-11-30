@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="ErrorOr" />
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.AspNetCore" />
+    <PackageReference Include="MediatR" />
+    <PackageReference Include="Serilog" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Egma.Template.Domain\Egma.Template.Domain.csproj" />
+    <ProjectReference Include="..\Egma.Template.Shared\Egma.Template.Shared.csproj" />
+    <ProjectReference Include="..\Egma.Template.Contract\Egma.Template.Contract.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>$(AssemblyName).Tests</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>Egma.Template.Architecture.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,8 @@
+root = true
+
+[*.cs]
+csharp_preserve_single_line_blocks = true
+csharp_preserve_single_line_statements = true
+
+# Logging: use source-generated [LoggerMessage] methods instead of ILogger.LogXxx extension calls
+dotnet_diagnostic.CA1848.severity = warning

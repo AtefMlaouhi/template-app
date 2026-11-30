@@ -1,0 +1,11 @@
+
+
+namespace Egma.Template.Infrastructure.DateTimeProvider;
+
+using Domain.Core.Interfaces;
+
+public class DateTimeProvider : IDateTimeProvider
+{
+    public DateTime Now => DateTime.Now;
+    public DateTime UtcNow => DateTime.UtcNow;
+}

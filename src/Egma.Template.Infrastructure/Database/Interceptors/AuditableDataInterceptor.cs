@@ -1,0 +1,60 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+
+
+namespace Egma.Template.Infrastructure.Database.Interceptors;
+
+using Infrastructure.Extensions;
+using Domain.Core.Interfaces;
+
+
+[ExcludeFromCodeCoverage]
+internal class AuditableDataInterceptor(IHttpContextAccessor httpContextAccessor, IDateTimeProvider providerDate) : SaveChangesInterceptor
+{
+    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+    {
+        UpdateEntities(eventData.Context?.ChangeTracker);
+        return base.SavingChanges(eventData, result);
+    }
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        UpdateEntities(eventData.Context?.ChangeTracker);
+        return base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    private void UpdateEntities(ChangeTracker? changeTracker)
+    {
+        if (changeTracker is null)
+        {
+            return;
+        }
+
+        foreach (var entry in changeTracker.Entries<IAuditable>().Select(entry => entry))
+        {
+            switch (entry.State)
+            {
+                case EntityState.Added:
+                    entry.Entity.CreatedAt = providerDate.UtcNow;
+                    entry.Entity.CreatedBy = GetUserId();
+                    break;
+                case EntityState.Modified:
+                    entry.Entity.UpdatedBy = GetUserId();
+                    entry.Entity.UpdatedOn = providerDate.UtcNow;
+                    break;
+            }
+        }
+
+        foreach (var entity in changeTracker.Entries<IDeletable>().Where(ent => ent.State == EntityState.Modified).Select(entry => entry.Entity))
+        {
+            if (entity.IsDeleted)
+            {
+                entity.DeletedAt = providerDate.UtcNow;
+                entity.DeletedBy = GetUserId();
+            }
+        }
+    }
+
+    private string GetUserId() => httpContextAccessor.GetUserIdOrDefault();
+}
