@@ -42,6 +42,8 @@ public static partial class Authorization
                     options.Authority = authOptions.Authority;
                     options.Audience = authOptions.Audience;
                     options.RequireHttpsMetadata = authOptions.RequireHttpsMetadata;
+                    // Discovery and JWKS calls to the identity provider are traced as "idp {operation}" spans.
+                    options.BackchannelHttpHandler = IdentityProviderTelemetry.CreateBackchannelHandler(authOptions.Authority);
                     // Keep the raw OIDC claim names (sub, roles, resource_access...) instead of the legacy WS-Federation URIs.
                     options.MapInboundClaims = false;
                     options.TokenValidationParameters.NameClaimType = authOptions.NameClaimType;
@@ -56,6 +58,7 @@ public static partial class Authorization
         _policyConfigParams = MapRoles(builder.Configuration);
 
         builder.Services.AddAuthorization();
+        builder.Services.Decorate<IAuthorizationService, TracingAuthorizationService>();
         builder.Services.AddOptions<AuthorizationOptions>().Configure<ILoggerFactory>((options, loggerFactory) =>
         {
             var logger = loggerFactory.CreateLogger(typeof(Authorization));
@@ -106,8 +109,25 @@ public static partial class Authorization
     internal static JwtBearerEvents JwtBearerEvents(AuthOptions authOptions)
         => new()
         {
+            OnMessageReceived = context =>
+            {
+                AuthorizationTelemetry.MarkAuthenticationStarted(context.HttpContext);
+                return Task.CompletedTask;
+            },
+
+            OnChallenge = context =>
+            {
+                // No token, or an invalid one (the failure itself is traced by OnAuthenticationFailed).
+                if (context.AuthenticateFailure is null)
+                    AuthorizationTelemetry.RecordAuthentication(context.HttpContext, context.Scheme.Name, "challenge",
+                        failureType: context.Error ?? "MissingToken", failureReason: context.ErrorDescription ?? "No bearer token was provided.");
+                return Task.CompletedTask;
+            },
+
             OnAuthenticationFailed = context =>
             {
+                AuthorizationTelemetry.RecordAuthentication(context.HttpContext, context.Scheme.Name, "failed",
+                    failureType: context.Exception.GetType().Name, failureReason: context.Exception.Message);
                 // Reason only (no stack trace): failed tokens are frequent and expected (expired, wrong audience...).
                 LogAuthenticationFailed(GetLogger(context.HttpContext), context.Scheme.Name, context.Request.Path.Value,
                     context.Exception.GetType().Name, context.Exception.Message);
@@ -116,6 +136,8 @@ public static partial class Authorization
 
             OnForbidden = context =>
             {
+                AuthorizationTelemetry.RecordAuthentication(context.HttpContext, context.Scheme.Name, "forbidden", context.HttpContext.User,
+                    failureType: "Forbidden", failureReason: "The authenticated user does not satisfy the endpoint policy.");
                 LogForbidden(GetLogger(context.HttpContext), context.Scheme.Name, context.Request.Path.Value,
                     GetUserId(context.Principal) ?? GetUserId(context.HttpContext.User));
                 return Task.CompletedTask;
@@ -127,6 +149,8 @@ public static partial class Authorization
                 {
                     IdentityProviderClaims.Normalize(identity, authOptions);
                 }
+
+                AuthorizationTelemetry.RecordAuthentication(context.HttpContext, context.Scheme.Name, "succeeded", context.Principal);
 
                 var logger = GetLogger(context.HttpContext);
                 var claimsCount = context.Principal?.Claims.Count() ?? 0;

@@ -5,6 +5,8 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Instrumentation.EntityFrameworkCore;
 using System.Diagnostics;
+using Egma.Template.Infrastructure.Authorizations;
+using Egma.Template.Infrastructure.Configurations;
 
 namespace Egma.Template.Api.Extensions.Observability;
 
@@ -29,6 +31,11 @@ internal static class WebApplicationObservability
         otel.UseOtlpExporterTelemetry(builder, observabilityConfig, collectorUri)
             .AddTracingTelemetry(builder, observabilityConfig)
             .AddMetricsTelemetry(builder, observabilityConfig);
+
+        if (observabilityConfig.ExportTraces)
+        {
+            builder.AddMessagingTracing(observabilityConfig, collectorUri);
+        }
     }
 
     internal static void UseTelemetry(this WebApplication app)
@@ -131,6 +138,7 @@ internal static class WebApplicationObservability
         openTelemetry.WithTracing(traceBuilder =>
         {
             var captureDbStatementText = builder.Environment.IsDevelopment() || builder.Environment.IsLocalhostDevelopment();
+            var identityProviderUri = GetIdentityProviderUri(builder.Configuration, observabilityConfiguration);
             traceBuilder.AddAspNetCoreInstrumentation(aspNetOptions =>
             {
                 aspNetOptions.Filter = (url) =>
@@ -149,7 +157,7 @@ internal static class WebApplicationObservability
                 httpOptions.RecordException = true;
 
                 httpOptions.EnrichWithHttpRequestMessage = (activity, request) =>
-                    EnrichRequestWithServiceTags(activity, request, observabilityConfiguration);
+                    EnrichRequestWithServiceTags(activity, request, observabilityConfiguration, identityProviderUri);
 
                 httpOptions.EnrichWithHttpResponseMessage = (activity, response) =>
                 {
@@ -163,6 +171,8 @@ internal static class WebApplicationObservability
                 };
             });
             traceBuilder.AddSource(observabilityConfiguration.TracingExporter ?? builder.Environment.ApplicationName);
+            traceBuilder.AddSource(AuthorizationTelemetry.SourceName);
+            traceBuilder.AddSource(IdentityProviderTelemetry.SourceName);
 
             traceBuilder.AddSqlClientInstrumentation(option =>
             {
@@ -193,7 +203,7 @@ internal static class WebApplicationObservability
             });
             traceBuilder.AddRedisInstrumentation();
             traceBuilder.AddSource(MassTransit.Logging.DiagnosticHeaders.DefaultListenerName);
-            traceBuilder.AddRabbitMQInstrumentation();
+            // RabbitMQ client spans are exported under the MassTransit service (see MessagingTracing).
 
             if (observabilityConfiguration.UseZipkin)
             {
@@ -208,16 +218,27 @@ internal static class WebApplicationObservability
             }
         });
 
-    private static void EnrichRequestWithServiceTags(System.Diagnostics.Activity activity, HttpRequestMessage request, ObservabilityConfiguration observabilityConfiguration)
+    private static string? GetIdentityProviderUri(IConfiguration configuration, ObservabilityConfiguration observabilityConfiguration)
+    {
+        if (!string.IsNullOrWhiteSpace(observabilityConfiguration.KeycloakUri))
+            return observabilityConfiguration.KeycloakUri;
+
+        var authority = configuration[$"{AuthOptions.SectionName}:{nameof(AuthOptions.Authority)}"];
+        return Uri.TryCreate(authority, UriKind.Absolute, out var authorityUri)
+            ? authorityUri.GetLeftPart(UriPartial.Authority)
+            : null;
+    }
+
+    private static void EnrichRequestWithServiceTags(System.Diagnostics.Activity activity, HttpRequestMessage request, ObservabilityConfiguration observabilityConfiguration, string? identityProviderUri)
     {
         if (request.RequestUri is null) return;
 
         (string? Prefix, string Service)[] serviceMap =
         [
+            (identityProviderUri, ObservabilityConstants.KEYCLOAK),
             (observabilityConfiguration.LokiUri, ObservabilityConstants.LOKI),
             (observabilityConfiguration.ElasticSearchUri, ObservabilityConstants.ELASTICSEARCH),
             (observabilityConfiguration.CollectorUri, ObservabilityConstants.ZIPKIN),
-            (observabilityConfiguration.KeycloakUri, ObservabilityConstants.KEYCLOAK),
         ];
 
         var uri = request.RequestUri.ToString();
@@ -229,7 +250,9 @@ internal static class WebApplicationObservability
         activity.SetTag(ObservabilityConstants.NET_PEER_PORT, request.RequestUri.Port.ToString());
         activity.SetTag(ObservabilityConstants.HTTP_TARGET_SERVICE, match.Service);
         activity.SetTag(ObservabilityConstants.RPC_SERVICE, match.Service);
-        activity.DisplayName = $"Export to {match.Service}";
+        activity.DisplayName = match.Service == ObservabilityConstants.KEYCLOAK
+            ? $"{request.Method.Method} {match.Service} {request.RequestUri.AbsolutePath}"
+            : $"Export to {match.Service}";
     }
 
     private static IOpenTelemetryBuilder AddMetrics(this IOpenTelemetryBuilder openTelemetry, WebApplicationBuilder builder, ObservabilityConfiguration observabilityConfiguration) =>
@@ -243,21 +266,23 @@ internal static class WebApplicationObservability
             metricBuilder.AddSqlClientInstrumentation();
             metricBuilder.AddMeter("Microsoft.AspNetCore.Hosting");
             metricBuilder.AddMeter("Microsoft.AspNetCore.Server.Kestrel");
+            metricBuilder.AddMeter("Microsoft.AspNetCore.Authentication");
+            metricBuilder.AddMeter("Microsoft.AspNetCore.Authorization");
+            metricBuilder.AddMeter(AuthorizationTelemetry.SourceName);
+            metricBuilder.AddMeter(IdentityProviderTelemetry.SourceName);
+            metricBuilder.AddMeter(IdentityProviderTelemetry.IdentityModelMeterName);
             metricBuilder.AddPrometheusExporter();
         });
 
+    /// <summary>
+    /// The application talks to MassTransit, which talks to RabbitMQ: MassTransit spans target the MassTransit service,
+    /// whose own spans (exported by <see cref="MessagingTracing"/>) target RabbitMQ.
+    /// </summary>
     private sealed class MessagingServiceNameProcessor : BaseProcessor<Activity>
     {
         public override void OnEnd(Activity activity)
         {
-            var messagingSystem = activity.GetTagItem(ObservabilityConstants.MESSAGING_SYSTEM) as string;
-            if (string.Equals(messagingSystem, "rabbitmq", StringComparison.OrdinalIgnoreCase)
-                || activity.Source.Name.StartsWith("RabbitMQ.Client", StringComparison.Ordinal))
-            {
-                activity.SetTag(ObservabilityConstants.PEER_SERVICE, ObservabilityConstants.RABBITMQ);
-            }
-            else if (activity.Source.Name == MassTransit.Logging.DiagnosticHeaders.DefaultListenerName
-                && activity.GetTagItem(ObservabilityConstants.PEER_SERVICE) is null)
+            if (activity.Source.Name == MassTransit.Logging.DiagnosticHeaders.DefaultListenerName)
             {
                 activity.SetTag(ObservabilityConstants.PEER_SERVICE, ObservabilityConstants.MASS_TRANSIT);
             }

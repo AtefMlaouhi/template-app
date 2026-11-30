@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Egma.Template.Infrastructure.Configurations;
+using Egma.Template.Infrastructure.Authorizations;
 
 namespace Egma.Template.Api.Extensions;
 
@@ -27,13 +28,22 @@ internal static class HangfireExtensions
                 cookie.Cookie.HttpOnly = true;
                 cookie.Cookie.SecurePolicy = cookieSecurePolicy;
                 cookie.LoginPath = "/hangfire/login";
+                cookie.Events.OnValidatePrincipal = context =>
+                {
+                    AuthorizationTelemetry.RecordAuthentication(context.HttpContext, context.Scheme.Name, "succeeded", context.Principal);
+                    return Task.CompletedTask;
+                };
                 cookie.Events.OnRedirectToLogin = context =>
                 {
+                    AuthorizationTelemetry.RecordAuthentication(context.HttpContext, context.Scheme.Name, "challenge",
+                        failureType: "MissingCookie", failureReason: "No valid dashboard session: redirecting to the identity provider login.");
                     context.Response.Redirect(context.RedirectUri);
                     return Task.CompletedTask;
                 };
                 cookie.Events.OnRedirectToAccessDenied = context =>
                 {
+                    AuthorizationTelemetry.RecordAuthentication(context.HttpContext, context.Scheme.Name, "forbidden", context.HttpContext.User,
+                        failureType: "Forbidden", failureReason: "The authenticated user does not satisfy the dashboard policy.");
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     return Task.CompletedTask;
                 };
@@ -60,6 +70,48 @@ internal static class HangfireExtensions
                 options.CallbackPath = "/hangfire/signin-oidc";
                 options.SignedOutCallbackPath = "/hangfire/signout-callback-oidc";
                 options.RemoteSignOutPath = "/hangfire/signout-oidc";
+                // Discovery, JWKS and code-for-token exchange with the identity provider are traced as "idp {operation}" spans.
+                options.BackchannelHttpHandler = IdentityProviderTelemetry.CreateBackchannelHandler(authOptions.Authority);
+                options.Events = new OpenIdConnectEvents
+                {
+                    OnRedirectToIdentityProvider = context =>
+                    {
+                        IdentityProviderTelemetry.RecordInteraction(context.Scheme.Name, "authorize-redirect", "started");
+                        return Task.CompletedTask;
+                    },
+                    OnMessageReceived = context =>
+                    {
+                        AuthorizationTelemetry.MarkAuthenticationStarted(context.HttpContext);
+                        return Task.CompletedTask;
+                    },
+                    OnAuthorizationCodeReceived = context =>
+                    {
+                        IdentityProviderTelemetry.RecordInteraction(context.Scheme.Name, "authorization-code", "received");
+                        return Task.CompletedTask;
+                    },
+                    OnTokenValidated = context =>
+                    {
+                        AuthorizationTelemetry.RecordAuthentication(context.HttpContext, context.Scheme.Name, "succeeded", context.Principal);
+                        return Task.CompletedTask;
+                    },
+                    OnAuthenticationFailed = context =>
+                    {
+                        AuthorizationTelemetry.RecordAuthentication(context.HttpContext, context.Scheme.Name, "failed",
+                            failureType: context.Exception.GetType().Name, failureReason: context.Exception.Message);
+                        return Task.CompletedTask;
+                    },
+                    OnRemoteFailure = context =>
+                    {
+                        IdentityProviderTelemetry.RecordInteraction(context.Scheme.Name, "callback", "failed",
+                            context.Failure?.GetType().Name ?? "RemoteFailure", context.Failure?.Message);
+                        return Task.CompletedTask;
+                    },
+                    OnRedirectToIdentityProviderForSignOut = context =>
+                    {
+                        IdentityProviderTelemetry.RecordInteraction(context.Scheme.Name, "signout-redirect", "started");
+                        return Task.CompletedTask;
+                    },
+                };
             });
 
         builder.Services.AddAuthorization(options => options.AddPolicy(DashboardPolicy, policy =>
