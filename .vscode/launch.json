@@ -1,0 +1,68 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Egma-Template api localhost",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/src/Egma.Template.Api/bin/Debug/net10.0/Egma.Template.Api.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Egma.Template.Api",
+            "stopAtEntry": false,
+            "launchSettingsProfile": "http localhost",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Localhost"
+            },
+            "console": "internalConsole",
+            "serverReadyAction": {
+                "action": "openExternally",
+                "pattern": "\\bNow listening on:\\s+(https?://\\S+)",
+                "uriFormat": "%s/swagger/index.html"
+            }
+        },
+        {
+            "name": "Egma-Template api Dev",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/src/Egma.Template.Api/bin/Debug/net10.0/Egma.Template.Api.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Egma.Template.Api",
+            "stopAtEntry": false,
+            "console": "internalConsole",
+            "serverReadyAction": {
+                "action": "openExternally",
+                "pattern": "\\bNow listening on:\\s+(https?://\\S+)",
+                "uriFormat": "%s/swagger/index.html"
+            },
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development"
+            }
+        },
+        {
+            "name": "Egma-Template api Uat",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/src/Egma.Template.Api/bin/Debug/net10.0/Egma.Template.Api.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Egma.Template.Api",
+            "stopAtEntry": false,
+            "console": "internalConsole",
+            "serverReadyAction": {
+                "action": "openExternally",
+                "pattern": "\\bNow listening on:\\s+(https?://\\S+)",
+                "uriFormat": "%s/swagger/index.html"
+            },
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Uat"
+            }
+        },
+        {
+            "name": ".NET Core Attach",
+            "type": "coreclr",
+            "request": "attach"
+        }
+    ]
+}

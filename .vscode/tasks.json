@@ -1,0 +1,88 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "restore",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "restore",
+                "${workspaceFolder}/Egma.Template.slnx"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "build",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "build",
+                "${workspaceFolder}/Egma.Template.slnx",
+                "/property:GenerateFullPaths=true",
+                "/consoleloggerparameters:NoSummary;ForceNoAlign"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "publish",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "publish",
+                "${workspaceFolder}/Egma.Template.slnx",
+                "/property:GenerateFullPaths=true",
+                "/consoleloggerparameters:NoSummary;ForceNoAlign"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "coverage: restore report generator",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "tool",
+                "restore"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "coverage: run tests",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "test",
+                "${workspaceFolder}/Egma.Template.slnx",
+                "--collect:XPlat Code Coverage",
+                "--results-directory",
+                "${workspaceFolder}/coverage/TestResults",
+                "--verbosity",
+                "minimal"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "coverage: generate HTML report",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "tool",
+                "run",
+                "reportgenerator",
+                "-reports:${workspaceFolder}/coverage/TestResults/**/coverage.cobertura.xml",
+                "-targetdir:${workspaceFolder}/coverage/report",
+                "-reporttypes:Html"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "test with full coverage report",
+            "dependsOn": [
+                "coverage: restore report generator",
+                "coverage: run tests",
+                "coverage: generate HTML report"
+            ],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        }
+    ]
+}

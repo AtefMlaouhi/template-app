@@ -1,0 +1,48 @@
+{
+  "files.associations": {
+    ".github/workflows/**/*.yml": "github-actions-workflow",
+    "**/action.yml": "github-actions-workflow"
+  },
+  "[github-actions-workflow]": {
+    "editor.autoIndent": "full",
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnPaste": true,
+    "editor.formatOnSave": true,
+    "editor.formatOnType": true,
+    "editor.insertSpaces": true,
+    "editor.quickSuggestions": {
+      "other": "on",
+      "comments": "off",
+      "strings": "on"
+    },
+    "editor.tabSize": 2
+  },
+  "[json]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnPaste": true,
+    "editor.formatOnSave": true,
+    "editor.formatOnType": true,
+    "editor.insertSpaces": true,
+    "editor.quickSuggestions": {
+      "strings": true
+    },
+    "editor.suggest.insertMode": "replace",
+    "editor.tabSize": 2
+  },
+  "entityframework.project": "src/Egma.Template.Infrastructure",
+  "entityframework.startupProject": "src/Egma.Template.Infrastructure",
+  "dotnet.defaultSolution": "Egma.Template.slnx",
+  "coverage-gutters.coverageBaseDir": "tests/**/TestResults/**",
+  "coverage-gutters.coverageFileNames": [
+    "coverage.cobertura.xml"
+  ],
+  "coverage-gutters.showLineCoverage": true,
+  "coverage-gutters.showGutterCoverage": true,
+  "coverage-gutters.showRulerCoverage": true,
+  "coverage-gutters.coverageReportFileName": "coverage/report/index.html",
+  "workbench.editorAssociations": {
+    "*.md": "cweijan.markdownViewer",
+    "*.markdown": "cweijan.markdownViewer"
+  },
+  "compilets.autoStart": true
+}

@@ -64,6 +64,10 @@ Prérequis : .NET SDK 10, Docker, et en local SQL Server, RabbitMQ et Keycloak (
 2. Lancer l'API (profil `Localhost`, http://localhost:5520) : les migrations s'appliquent automatiquement en `Development` et `Localhost`.
 3. Swagger : http://localhost:5520/swagger. Dans Keycloak, ajouter `http://localhost:5520/*` et `https://localhost:7020/*` aux redirections et origines du client.
 
+### VS Code
+
+`.vscode` fournit les lancements `Localhost` (profil `http localhost`, Swagger ouvert automatiquement), `Development` et `Uat`, les tâches `build` / `publish` et `test with full coverage report` (rapport HTML dans `coverage/report`, via `dotnet tool restore`). Les outils EF pointent sur `src/Egma.Template.Infrastructure`.
+
 ### Migrations
 
 ```bash
