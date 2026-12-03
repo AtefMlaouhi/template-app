@@ -1,10 +1,6 @@
 using Microsoft.EntityFrameworkCore.Design;
-using Microsoft.Extensions.Configuration;
 
 namespace Egma.Template.Infrastructure.Database;
-
-using Application.Extensions.Options;
-
 /// <summary>Design-time factory used by the EF Core tools (migrations).</summary>
 [ExcludeFromCodeCoverage]
 public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>

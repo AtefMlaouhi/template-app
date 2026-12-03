@@ -2,7 +2,6 @@ using Serilog.Context;
 using Serilog.Core;
 using Serilog.Events;
 using System.Diagnostics;
-using Microsoft.AspNetCore.Http;
 
 namespace Egma.Technical.Middlewares;
 

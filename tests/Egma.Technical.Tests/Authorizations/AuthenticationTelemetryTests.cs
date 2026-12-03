@@ -10,7 +10,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
-using Xunit;
 
 namespace Egma.Technical.Tests.Authorizations;
 
@@ -79,6 +78,26 @@ public sealed class AuthenticationTelemetryTests : IDisposable
         Assert.Equal(ActivityStatusCode.Unset, activity.Status);
         Assert.Contains(_measurements, m => m.Instrument == "egma.authentication.results" && Equals(m.Tags["auth.outcome"], "succeeded"));
         Assert.Contains(_measurements, m => m.Instrument == "egma.authentication.duration" && Equals(m.Tags["auth.outcome"], "succeeded"));
+    }
+
+    [Fact]
+    public async Task TokenValidated_NormalizesConfiguredClientRolesAndSubjectBeforeRecording()
+    {
+        var context = CreateHttpContext();
+        var identity = new ClaimsIdentity(
+        [
+            new Claim("sub", "subject-42"),
+            new Claim("resource_access", """{"egma-ui":{"roles":["read","write"]},"other":{"roles":["admin"]}}""")
+        ], "Bearer");
+        var principal = new ClaimsPrincipal(identity);
+
+        await _events.TokenValidated(new TokenValidatedContext(context, _scheme, new JwtBearerOptions()) { Principal = principal });
+
+        Assert.Equal("subject-42", principal.FindFirst(AuthClaimTypes.UserId)?.Value);
+        Assert.Equal(new[] { "read", "write" }, principal.FindAll(AuthClaimTypes.Role).Select(claim => claim.Value));
+        var activity = Assert.Single(_activities);
+        Assert.Equal("subject-42", activity.GetTagItem("enduser.id"));
+        Assert.Equal("read,write", activity.GetTagItem("enduser.roles"));
     }
 
     [Fact]

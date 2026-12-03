@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Microsoft.Extensions.Logging;
 using Serilog.Context;
 
 namespace Egma.Technical.Abstractions.Behaviors;

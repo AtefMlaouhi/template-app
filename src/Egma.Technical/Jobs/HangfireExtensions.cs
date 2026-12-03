@@ -1,7 +1,5 @@
 using Hangfire;
 using Hangfire.SqlServer;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.Configuration;
 using Egma.Technical.Correlation;
 
 namespace Egma.Technical.Jobs;

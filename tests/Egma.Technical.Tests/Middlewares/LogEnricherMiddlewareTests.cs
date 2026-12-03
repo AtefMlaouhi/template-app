@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Http;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;
-using Xunit;
 
 namespace Egma.Technical.Tests.Middlewares;
 

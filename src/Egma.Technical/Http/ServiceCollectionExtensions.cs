@@ -1,33 +1,40 @@
 using Asp.Versioning;
-using Egma.Technical.Http;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.OpenApi;
 using System.Text.Json.Serialization;
 using System.Reflection;
-using System.IO;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 
-namespace Egma.Template.Api.Extensions;
+namespace Egma.Technical.Http;
 
-using Features;
-using Common;
 using Egma.Technical.Swagger;
 using Egma.Technical.Logging;
 using Egma.Technical.Observability;
 using Egma.Technical.Authorizations;
 using Egma.Technical.Configurations;
-using Egma.Template.Api.Marker;
-using Microsoft.AspNetCore.Authorization;
 using Egma.Technical.Exceptions;
 
-[ExcludeFromCodeCoverage]
-internal static class ServiceCollectionExtensions
+public static class ServiceCollectionExtensions
 {
     private const string OAuth2SecurityScheme = "oauth2";
-    public static void AddPresentation(this WebApplicationBuilder builder, string corsPolicyName, bool swaggerGenEnabled = false)
+
+    public static void AddApiHost(this WebApplicationBuilder builder)
+    {
+        builder.WebHost.UseKestrel(options => options.AddServerHeader = false);
+        builder.Host.UseDefaultServiceProvider(options =>
+        {
+            options.ValidateOnBuild = true;
+            options.ValidateScopes = true;
+        });
+    }
+
+    public static void AddPresentation(this WebApplicationBuilder builder, string corsPolicyName, OpenApiInfo swaggerInfo, Assembly presentationAssembly)
+        => builder.AddPresentation(corsPolicyName, _ => swaggerInfo, presentationAssembly);
+
+    public static void AddPresentation(this WebApplicationBuilder builder, string corsPolicyName, Func<IConfiguration, OpenApiInfo> createSwaggerInfo, Assembly presentationAssembly)
     {
         builder.AddConfigurationOverrides();
         builder.AddLogging();
@@ -37,16 +44,13 @@ internal static class ServiceCollectionExtensions
         builder.AddHttpResponseCompression();
         builder.InitializeJwtSecurity();
         builder.Services.AddEndpointsApiExplorer();
-        builder.AddSwaggerGen();
+        builder.AddSwaggerGen(createSwaggerInfo(builder.Configuration), presentationAssembly);
         builder.AddApiVersioning();
         builder.AddJsonStringEnumConverters();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddAntiforgery();
         builder.Services.AddHealthChecks();
-        builder.Services.AddProblemDetails();
-        builder.Services.AddExceptionHandler<ValidationExceptionHandler>();
-        builder.Services.AddExceptionHandler<ExternalServiceExceptionHandler>();
-        builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+        builder.Services.AddExceptionHandling();
     }
 
     private static void AddCors(this WebApplicationBuilder builder, string corsPolicyName)
@@ -75,9 +79,9 @@ internal static class ServiceCollectionExtensions
         });
     }
 
-    internal static void AddEndpoints(this WebApplicationBuilder builder)
+    public static void AddEndpoints(this WebApplicationBuilder builder, Assembly presentationAssembly)
     {
-        var endpoints = typeof(IAssemblyMarkerPresentation).Assembly
+        var endpoints = presentationAssembly
             .DefinedTypes
             .Where(type => type is { IsAbstract: false, IsInterface: false } && type.IsAssignableTo(typeof(IEndpoint)))
             .Select(type => ServiceDescriptor.Transient(typeof(IEndpoint), type))
@@ -86,7 +90,7 @@ internal static class ServiceCollectionExtensions
         builder.Services.TryAddEnumerable(endpoints);
     }
 
-    private static void AddSwaggerGen(this WebApplicationBuilder builder)
+    private static void AddSwaggerGen(this WebApplicationBuilder builder, OpenApiInfo swaggerInfo, Assembly presentationAssembly)
     {
         var authOptions = builder.Configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>() ?? new AuthOptions();
         // OpenAPI expects "scope -> description": every configured scope, described by its group name.
@@ -120,18 +124,9 @@ internal static class ServiceCollectionExtensions
                       }
                 });
 
-            options.SwaggerDoc("v1", new OpenApiInfo
-            {
-                Version = "v1",
-                Title = $"Egma Template API",
-                Description = "Egma Template API to manage quotes.",
-                License = new OpenApiLicense
-                {
-                    Name = "Atef Mlaouhi"
-                }
-            });
+            options.SwaggerDoc("v1", swaggerInfo);
 
-            var xmlFilename = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+            var xmlFilename = $"{presentationAssembly.GetName().Name}.xml";
             if (File.Exists(Path.Combine(AppContext.BaseDirectory, xmlFilename)))
             {
                 options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, xmlFilename));

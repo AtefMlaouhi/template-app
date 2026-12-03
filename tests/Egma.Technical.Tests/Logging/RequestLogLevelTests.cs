@@ -1,7 +1,6 @@
 using Egma.Technical.Logging;
 using Microsoft.AspNetCore.Http;
 using Serilog.Events;
-using Xunit;
 
 namespace Egma.Technical.Tests.Logging;
 

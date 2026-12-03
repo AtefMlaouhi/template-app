@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace Egma.Technical.Extensions.Pages.Infrastructure
 {
     internal class ContentType

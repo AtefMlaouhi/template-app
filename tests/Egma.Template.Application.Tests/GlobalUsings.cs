@@ -2,8 +2,4 @@ global using Xunit;
 global using FluentAssertions;
 global using NSubstitute;
 global using ErrorOr;
-global using NSubstitute.ExceptionExtensions;
-global using Bogus;
 global using FluentValidation;
-global using FluentValidation.Results;
-global using System.Diagnostics.CodeAnalysis;

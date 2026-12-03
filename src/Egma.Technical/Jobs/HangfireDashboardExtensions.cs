@@ -5,10 +5,6 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Egma.Technical.Authorizations;
 using Egma.Technical.Configurations;
 using Egma.Technical.Extensions;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Configuration;
 
 namespace Egma.Technical.Jobs;
 

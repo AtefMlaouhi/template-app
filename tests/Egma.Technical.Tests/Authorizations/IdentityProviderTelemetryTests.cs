@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Net;
 using Egma.Technical.Authorizations;
-using Xunit;
 
 namespace Egma.Technical.Tests.Authorizations;
 
@@ -12,6 +11,7 @@ public sealed class IdentityProviderTelemetryTests : IDisposable
     private const string Authority = "http://localhost:8084/realms/egma";
     private readonly List<Activity> _activities = [];
     private readonly List<(long Value, Dictionary<string, object?> Tags)> _requests = [];
+    private readonly List<(long Value, Dictionary<string, object?> Tags)> _interactions = [];
     private readonly ActivityListener _activityListener;
     private readonly MeterListener _meterListener = new();
 
@@ -27,15 +27,19 @@ public sealed class IdentityProviderTelemetryTests : IDisposable
 
         _meterListener.InstrumentPublished = (instrument, listener) =>
         {
-            if (instrument.Meter.Name == IdentityProviderTelemetry.SourceName && instrument.Name == "egma.idp.requests")
+            if (instrument.Meter.Name == IdentityProviderTelemetry.SourceName
+                && (instrument.Name is "egma.idp.requests" or "egma.idp.interactions"))
                 listener.EnableMeasurementEvents(instrument);
         };
-        _meterListener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
+        _meterListener.SetMeasurementEventCallback<long>((instrument, value, tags, _) =>
         {
             var dictionary = new Dictionary<string, object?>();
             foreach (var tag in tags)
                 dictionary[tag.Key] = tag.Value;
-            _requests.Add((value, dictionary));
+            if (instrument.Name == "egma.idp.requests")
+                _requests.Add((value, dictionary));
+            else
+                _interactions.Add((value, dictionary));
         });
         _meterListener.Start();
     }
@@ -56,6 +60,8 @@ public sealed class IdentityProviderTelemetryTests : IDisposable
     [InlineData($"{Authority}/protocol/openid-connect/userinfo", "userinfo")]
     [InlineData($"{Authority}/protocol/openid-connect/logout", "logout")]
     [InlineData($"{Authority}/protocol/openid-connect/revoke", "logout")]
+    [InlineData($"{Authority}/PROTOCOL/OPENID-CONNECT/CERTS/", "jwks")]
+    [InlineData($"{Authority}/protocol/openid-connect/token-exchange", "other")]
     [InlineData($"{Authority}/account", "other")]
     public void ResolveOperation_ClassifiesIdentityProviderEndpoints(string uri, string expected)
         => Assert.Equal(expected, IdentityProviderTelemetry.ResolveOperation(new Uri(uri)));
@@ -101,6 +107,56 @@ public sealed class IdentityProviderTelemetryTests : IDisposable
         Assert.Equal(ActivityStatusCode.Error, activity.Status);
         Assert.Equal(nameof(HttpRequestException), activity.GetTagItem("error.type"));
         Assert.Contains(activity.Events, e => e.Name == "exception");
+    }
+
+    [Fact]
+    public async Task Handler_PropagatesCancellationAndRecordsFailure()
+    {
+        var inner = new CancellationHandler();
+        using var client = new HttpClient(new IdentityProviderTelemetryHandler(Authority) { InnerHandler = inner });
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var request = client.GetAsync($"{Authority}/protocol/openid-connect/token", cancellation.Token);
+        await inner.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+
+        var activity = Assert.Single(_activities, a => a.OperationName == "idp token");
+        Assert.Equal(ActivityStatusCode.Error, activity.Status);
+        Assert.Contains("CanceledException", activity.GetTagItem("error.type")?.ToString());
+        var measurement = Assert.Single(_requests, r => Equals(r.Tags["idp.operation"], "token"));
+        Assert.Equal("failed", measurement.Tags["idp.outcome"]);
+    }
+
+    [Fact]
+    public void RequestMetrics_AreRecordedWhenTracingHasNoListener()
+    {
+        _activityListener.Dispose();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{Authority}/token");
+        using var activity = IdentityProviderTelemetry.StartRequest(request, "token", Authority);
+        Assert.Null(activity);
+
+        IdentityProviderTelemetry.RecordRequest(activity, "token", "GET", 200, null, 2);
+        IdentityProviderTelemetry.RecordInteraction("test-scheme", "redirect", "started");
+
+        var measurement = Assert.Single(_requests, r => Equals(r.Tags["idp.operation"], "token"));
+        Assert.Equal("succeeded", measurement.Tags["idp.outcome"]);
+        var interaction = Assert.Single(_interactions);
+        Assert.Equal("redirect", interaction.Tags["idp.operation"]);
+        Assert.Equal("started", interaction.Tags["idp.outcome"]);
+    }
+
+    [Fact]
+    public async Task Handler_RecordsFailureWithoutTracingAndPropagatesException()
+    {
+        _activityListener.Dispose();
+        using var client = CreateClient(_ => throw new HttpRequestException("Connection refused"));
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync($"{Authority}/token"));
+
+        var measurement = Assert.Single(_requests, r => Equals(r.Tags["idp.operation"], "token"));
+        Assert.Equal("failed", measurement.Tags["idp.outcome"]);
+        Assert.Equal(nameof(HttpRequestException), measurement.Tags["error.type"]);
     }
 
     [Fact]
@@ -150,5 +206,17 @@ public sealed class IdentityProviderTelemetryTests : IDisposable
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => Task.FromResult(respond(request));
+    }
+
+    private sealed class CancellationHandler : HttpMessageHandler
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Started.SetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
     }
 }

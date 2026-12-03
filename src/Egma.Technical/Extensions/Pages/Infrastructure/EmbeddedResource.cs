@@ -1,5 +1,3 @@
-using System;
-
 namespace Egma.Technical.Extensions.Pages.Infrastructure
 {
     internal class EmbeddedResource

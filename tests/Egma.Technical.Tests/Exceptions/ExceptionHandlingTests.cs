@@ -3,7 +3,6 @@ using System.Text.Json;
 using Egma.Technical.Exceptions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Xunit;
 
 namespace Egma.Technical.Tests.Exceptions;
 

@@ -1,6 +1,5 @@
 using Egma.Technical.Observability;
 using Egma.Technical.Observability.Configurations;
-using Xunit;
 
 namespace Egma.Technical.Tests.Observability;
 

@@ -1,6 +1,5 @@
 using Egma.Technical.Http;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 
 namespace Egma.Technical.Tests.Http;

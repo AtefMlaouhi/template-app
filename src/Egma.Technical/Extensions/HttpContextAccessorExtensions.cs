@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Http;
-
 namespace Egma.Technical.Extensions;
 
 public static class HttpContextAccessorExtensions

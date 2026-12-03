@@ -5,7 +5,6 @@ using Egma.Technical.Abstractions.Messaging.Commands;
 using Egma.Technical.Abstractions.Messaging.Queries;
 using Egma.Technical.Abstractions.Repositories;
 using ErrorOr;
-using MediatR;
 
 public class TransactionBehaviorTest
 {

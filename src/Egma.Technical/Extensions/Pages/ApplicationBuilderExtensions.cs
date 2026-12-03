@@ -1,7 +1,4 @@
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.FileProviders;
-using System;
-using System.IO;
 
 namespace Egma.Technical.Extensions.Pages;
 

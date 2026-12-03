@@ -1,4 +1,5 @@
 using Egma.Technical.Extensions.Pages;
+using HtmlAgilityPack;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -9,6 +10,57 @@ namespace Egma.Technical.Tests.Extensions.Pages;
 
 public class WelcomePageTests
 {
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    public void PageBuilder_RendersEachOptionalLinkIndependently(bool api, bool jobs, bool health)
+    {
+        var options = new WelcomePageOptions
+        {
+            ServiceName = "Test service",
+            HasApiDescription = api
+        };
+        if (jobs)
+            options.JobsOptions = new PartialPageOptions { Path = "/jobs", Description = "Jobs" };
+        if (health)
+            options.HealthinessOptions = new PartialPageOptions { Path = "/health", Description = "Health" };
+        var page = HtmlWelcomePageBuilder.CreateHtml(options);
+
+        var document = new HtmlDocument();
+        document.LoadHtml(page.Content);
+        var description = document.GetElementbyId("description");
+        Assert.Equal(api, description.SelectSingleNode(".//a[@href='swagger']") is not null);
+        Assert.Equal(jobs, description.SelectSingleNode(".//a[@href='/jobs']") is not null);
+        Assert.Equal(health, description.SelectSingleNode(".//a[@href='/health']") is not null);
+    }
+
+    [Fact]
+    public void PageBuilder_GeneratesIndependentPagesAndCurrentYearFooter()
+    {
+        var yearBefore = DateTime.Now.Year;
+        var first = HtmlWelcomePageBuilder.CreateHtml(new WelcomePageOptions
+        {
+            Title = "First title",
+            ServiceName = "First service",
+            JobsOptions = new PartialPageOptions { Path = "/jobs", Description = "Jobs" }
+        });
+        var second = HtmlWelcomePageBuilder.CreateHtml(new WelcomePageOptions { ServiceName = "Second service" });
+        var firstDocument = new HtmlDocument();
+        var secondDocument = new HtmlDocument();
+        firstDocument.LoadHtml(first.Content);
+        secondDocument.LoadHtml(second.Content);
+
+        Assert.Equal("First service", firstDocument.GetElementbyId("servicename").InnerText);
+        Assert.Equal("Second service", secondDocument.GetElementbyId("servicename").InnerText);
+        Assert.Contains("/jobs", first.Content);
+        Assert.DoesNotContain("/jobs", second.Content);
+        var footer = secondDocument.GetElementbyId("footer").InnerText;
+        Assert.True(footer.Contains(yearBefore.ToString()) || footer.Contains(DateTime.Now.Year.ToString()));
+        Assert.DoesNotContain("#Path#", first.Content);
+        Assert.DoesNotContain("#Description#", first.Content);
+    }
+
     [Fact]
     public async Task ConfiguredPage_RendersServiceAndOptionalLinks()
     {

@@ -3,12 +3,10 @@ using Egma.Template.Application.Features.Items.Commands.Create;
 using Egma.Template.Application.Features.Items.Commands.Delete;
 using Egma.Template.Infrastructure.Database;
 using Egma.Template.Infrastructure.Extensions;
-using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Testcontainers.MsSql;
-using Xunit;
 
 namespace Egma.Template.Integration.Tests.Items;
 

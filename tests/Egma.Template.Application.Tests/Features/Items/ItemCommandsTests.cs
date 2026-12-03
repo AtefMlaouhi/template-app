@@ -4,7 +4,6 @@ using Egma.Template.Application.Abstractions.Repositories;
 using Egma.Template.Application.Features.IntegrationEvents;
 using Egma.Template.Application.Features.Items.Commands.Create;
 using Egma.Template.Application.Features.Items.Commands.Update;
-using Egma.Template.Application.Features.Items.Models;
 using Egma.Template.Application.Tests.Helpers;
 using Egma.Template.Contract.IntegrationEvents;
 using Egma.Template.Domain.Items;

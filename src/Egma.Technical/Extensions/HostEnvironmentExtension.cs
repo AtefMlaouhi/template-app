@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Hosting;
-
 namespace Egma.Technical.Extensions;
 
 public static class HostEnvironmentExtension

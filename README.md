@@ -56,6 +56,8 @@ POST /v1/api/items
 | Multi-tenant | `Tenant`, `ICurrentTenantService`, `ITenantManagementService` (socle, sans logique métier) |
 | API | Minimal APIs versionnées (`/v1/api`), Swagger OAuth2 (PKCE) en Development/Localhost, compression, health check `/q/health/ready` |
 
+Les services et le pipeline de présentation communs sont configurés via `Egma.Technical.Http` (`AddApiHost`, `AddPresentation`, `UsePresentation`) : chaque API fournit sa politique CORS, ses métadonnées OpenAPI, son nom Swagger et les options de sa page d'accueil. L'assembly fourni permet à `AddPresentation` de trouver la documentation XML et à `AddEndpoints` de découvrir les implémentations de `IEndpoint`.
+
 ## Démarrer en local
 
 Prérequis : .NET SDK 10, Docker, et en local SQL Server, RabbitMQ et Keycloak (les ports de `appsettings.Localhost.json` correspondent à l'environnement EGMA : SQL `1435`, RabbitMQ `5673`, Keycloak `8084`).
@@ -105,7 +107,11 @@ dotnet test tests/Egma.Technical.Tests --collect:"XPlat Code Coverage"   # tests
 | `Messaging:RabbitMq` | Hôte, port, vhost, identifiants |
 | `Auth` | Keycloak : autorité, audience, client, rôles par policy |
 | `Cors:AllowedOrigins` | Origines autorisées (aucune par défaut) |
+| `OpenApi` | Version, titre, description, licence et nom du document dans Swagger UI |
+| `WelcomePage` | Titre, nom du service et liens de la page d'accueil |
 | `OpenTelemetry`, `Zipkin`, `Elasticsearch`, `Serilog` | Observabilité |
+
+`OpenApi:Version` modifie la version affichée dans le document ; son chemin reste `/swagger/v1/swagger.json`.
 
 ## Pistes d'amélioration volontairement laissées de côté
 
