@@ -52,8 +52,6 @@ internal sealed class DomainEventPublisherInterceptor(IPublisher publisher) : Sa
                     string.Join(", ", domainEvents.Select(domainEvent => domainEvent.GetType().Name).Distinct()));
             }
 
-            // In-process only: the events that must leave the process are translated into integration events
-            // by Application (PublishIntegrationEventsOnDomainEvents) and published through the bus outbox.
             foreach (var domainEvent in domainEvents)
             {
                 await publisher.Publish(DomainEventNotification.Create(domainEvent), cancellationToken);

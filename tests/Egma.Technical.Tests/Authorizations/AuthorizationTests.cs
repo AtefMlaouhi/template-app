@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Egma.Technical.Tests.Authorizations;
@@ -58,6 +59,60 @@ public class AuthorizationTests
         var options = app.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
         Assert.Equal(string.Empty, options.Authority);
         Assert.Equal(string.Empty, options.Audience);
+    }
+
+    [Fact]
+    public void ConfigureAuthorizationOptions_WithoutMinimumPolicy_LeavesFallbackUnset()
+    {
+        using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        var options = new AuthorizationOptions();
+
+        Authorization.ConfigureAuthorizationOptions(options, services.GetRequiredService<ILoggerFactory>(),
+        [
+            new PolicyConfigParam { Name = "Admin", Value = "Policy.Admin", Roles = ["admin"] }
+        ]);
+
+        Assert.Null(options.FallbackPolicy);
+        Assert.Contains(
+            options.GetPolicy("Policy.Admin")!.Requirements.OfType<RolesAuthorizationRequirement>(),
+            requirement => requirement.AllowedRoles.Contains("admin"));
+    }
+
+    [Fact]
+    public void ConfigureAuthorizationOptions_RejectsMultipleMinimumPolicies()
+    {
+        using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        var options = new AuthorizationOptions();
+
+        Assert.Throws<InvalidOperationException>(() => Authorization.ConfigureAuthorizationOptions(
+            options,
+            services.GetRequiredService<ILoggerFactory>(),
+            [
+                new PolicyConfigParam { Name = "Reader", Value = "Policy.Reader", Roles = ["read"], IsMinimumPolicy = true },
+                new PolicyConfigParam { Name = "Admin", Value = "Policy.Admin", Roles = ["admin"], IsMinimumPolicy = true }
+            ]));
+    }
+
+    [Fact]
+    public void InitPolicyConfig_MapsConstantNamesValuesAndMinimumPolicyAttribute()
+    {
+        var policies = Authorization.InitPolicyConfig(typeof(TestAuthorizationPolicies)).ToArray();
+        var reader = Assert.Single(policies, policy => policy.Name == nameof(TestAuthorizationPolicies.Reader));
+        var admin = Assert.Single(policies, policy => policy.Name == nameof(TestAuthorizationPolicies.Admin));
+
+        Assert.Equal(TestAuthorizationPolicies.Reader, reader.Value);
+        Assert.True(reader.IsMinimumPolicy);
+        Assert.Equal(TestAuthorizationPolicies.Admin, admin.Value);
+        Assert.False(admin.IsMinimumPolicy);
+    }
+
+    [Fact]
+    public void InitPolicyConfig_ThrowsForNonStringPolicyConstants()
+    {
+        var exception = Assert.Throws<BadConfigurationException>(
+            () => Authorization.InitPolicyConfig(typeof(InvalidAuthorizationPolicies)).ToArray());
+
+        Assert.Contains(nameof(InvalidAuthorizationPolicies.Invalid), exception.Message);
     }
 
     [Theory]
@@ -157,5 +212,18 @@ public class AuthorizationTests
             settings["Auth:Roles:User:0"] = "write";
         builder.Configuration.AddInMemoryCollection(settings);
         return builder;
+    }
+
+    private static class TestAuthorizationPolicies
+    {
+        [PolicyConfig(IsMinimumPolicy = true)]
+        public const string Reader = "Policy.Reader";
+
+        public const string Admin = "Policy.Admin";
+    }
+
+    private static class InvalidAuthorizationPolicies
+    {
+        public const int Invalid = 42;
     }
 }

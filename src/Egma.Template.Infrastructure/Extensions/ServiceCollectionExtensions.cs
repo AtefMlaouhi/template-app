@@ -18,8 +18,6 @@ using Egma.Technical.Correlation;
 using Egma.Technical.Database.Interceptors;
 using Database;
 using Database.Interceptors;
-using DateTimeProvider;
-using Egma.Technical.Domain.Core.Interfaces;
 using ExternalServices.ItemCatalog;
 using Egma.Technical.Health;
 using Jobs;
@@ -39,7 +37,7 @@ public static class ServiceCollectionExtensions
         builder.Services.Configure<AppOptions>(configuration.GetSection(AppOptions.ConfigurationSectionKey));
         builder.Services.AddMessaging(configuration);
         builder.Services.AddExternalServices(configuration);
-        builder.Services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
+        builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
         builder.Services.AddHealthCheckService();
         builder.Services.AddPersistence(configuration);
         builder.Services.AddScoped<IItemRepository, ItemRepository>();

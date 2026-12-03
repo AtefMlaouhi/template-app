@@ -15,10 +15,10 @@ public abstract class Entity<T>(T id) : Auditable, IHasDomainEvent
         if (ReferenceEquals(this, other))
             return true;
 
-        if (Id!.Equals(default) || other.Id!.Equals(default))
+        if (EqualityComparer<T>.Default.Equals(Id, default) || EqualityComparer<T>.Default.Equals(other.Id, default))
             return false;
 
-        return Id.Equals(other.Id);
+        return EqualityComparer<T>.Default.Equals(Id, other.Id);
     }
 
     public static bool operator ==(Entity<T>? a, Entity<T>? b)

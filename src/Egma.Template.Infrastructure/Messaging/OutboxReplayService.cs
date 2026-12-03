@@ -36,7 +36,8 @@ public sealed class OutboxReplayService(
     MassTransitDbContext dbContext,
     IPublishEndpoint publishEndpoint,
     ISendEndpointProvider sendEndpointProvider,
-    IOutboxReplayMessageRegistry registry)
+    IOutboxReplayMessageRegistry registry,
+    TimeProvider timeProvider)
 {
     public async Task ReplayAsync(long archiveId, CancellationToken cancellationToken)
     {
@@ -61,7 +62,7 @@ public sealed class OutboxReplayService(
         }
 
         archive.ReplayCount++;
-        archive.LastReplayedAtUtc = DateTime.UtcNow;
+        archive.LastReplayedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
 
         await dbContext.CommitAsync(cancellationToken).Switch(
             _ => { },

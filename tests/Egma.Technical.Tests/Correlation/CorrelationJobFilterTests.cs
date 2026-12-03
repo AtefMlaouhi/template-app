@@ -40,6 +40,24 @@ public class CorrelationJobFilterTests
         Assert.False(context.Parameters.ContainsKey("CorrelationId"));
     }
 
+    [Fact]
+    public void OnCreated_DoesNotModifyCreatedContext()
+    {
+        var createContext = new CreateContext(_storage, _connection, Job.FromExpression(() => SampleJob.Run()), new EnqueuedState());
+        var context = new CreatedContext(
+            createContext,
+            new BackgroundJob("job-42", Job.FromExpression(() => SampleJob.Run()), DateTime.UtcNow),
+            false,
+            null)
+        {
+            ExceptionHandled = true
+        };
+
+        _filter.OnCreated(context);
+
+        Assert.True(context.ExceptionHandled);
+    }
+
     [Theory]
     [InlineData("\"corr-1\"", "corr-1")]
     [InlineData(null, "job-42")]
@@ -64,6 +82,18 @@ public class CorrelationJobFilterTests
         Assert.Throws<ArgumentNullException>("context", () => _filter.OnCreating(null!));
         Assert.Throws<ArgumentNullException>("context", () => _filter.OnPerforming(null!));
         Assert.Throws<ArgumentNullException>("context", () => _filter.OnPerformed(null!));
+    }
+
+    [Fact]
+    public void OnPerformed_WithoutAnActiveJobScope_LeavesCorrelationUnchanged()
+    {
+        var context = new PerformContext(_storage, _connection,
+            new BackgroundJob("job-42", Job.FromExpression(() => SampleJob.Run()), DateTime.UtcNow), new JobCancellationToken(false));
+        using var outer = CorrelationContext.Begin("outer");
+
+        _filter.OnPerformed(new PerformedContext(context, null, false, null));
+
+        Assert.Equal("outer", CorrelationContext.Current);
     }
 
     [Fact]

@@ -51,36 +51,43 @@ public static partial class Authorization
 
         builder.Services.AddAuthorization();
         builder.Services.Decorate<IAuthorizationService, TracingAuthorizationService>();
-        builder.Services.AddOptions<AuthorizationOptions>().Configure<ILoggerFactory>((options, loggerFactory) =>
-        {
-            var logger = loggerFactory.CreateLogger(typeof(Authorization));
-            foreach (var data in _policyConfigParams)
-            {
-                LogAddingPolicy(logger, data.ToString());
-                options.AddPolicy(
-                    data.Value,
-                    policy => policy.RequireAuthenticatedUser().RequireRole(data.Roles));
-            }
-
-            var minimumPolicyConfig = _policyConfigParams.SingleOrDefault(x => x.IsMinimumPolicy);
-            if (minimumPolicyConfig is not null)
-            {
-                var policy = new AuthorizationPolicyBuilder()
-                    .RequireAuthenticatedUser()
-                    .RequireRole(minimumPolicyConfig.Roles)
-                    .Build();
-
-                options.FallbackPolicy = policy;
-                LogDefaultPolicy(logger, minimumPolicyConfig.Name);
-            }
-            else
-            {
-                LogNoDefaultPolicy(logger);
-            }
-        });
+        builder.Services.AddOptions<AuthorizationOptions>().Configure<ILoggerFactory>(
+            (options, loggerFactory) => ConfigureAuthorizationOptions(options, loggerFactory, _policyConfigParams));
     }
 
-    private static IEnumerable<PolicyConfigParam> InitPolicyConfig(Type authorizationPoliciesType)
+    internal static void ConfigureAuthorizationOptions(
+        AuthorizationOptions options,
+        ILoggerFactory loggerFactory,
+        IEnumerable<PolicyConfigParam> policyConfigParams)
+    {
+        var configuredPolicies = policyConfigParams.ToArray();
+        var logger = loggerFactory.CreateLogger(typeof(Authorization));
+        foreach (var data in configuredPolicies)
+        {
+            LogAddingPolicy(logger, data.ToString());
+            options.AddPolicy(
+                data.Value,
+                policy => policy.RequireAuthenticatedUser().RequireRole(data.Roles));
+        }
+
+        var minimumPolicyConfig = configuredPolicies.SingleOrDefault(x => x.IsMinimumPolicy);
+        if (minimumPolicyConfig is not null)
+        {
+            var policy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .RequireRole(minimumPolicyConfig.Roles)
+                .Build();
+
+            options.FallbackPolicy = policy;
+            LogDefaultPolicy(logger, minimumPolicyConfig.Name);
+        }
+        else
+        {
+            LogNoDefaultPolicy(logger);
+        }
+    }
+
+    internal static IEnumerable<PolicyConfigParam> InitPolicyConfig(Type authorizationPoliciesType)
         => [.. authorizationPoliciesType.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
             .Select(x => new PolicyConfigParam
             {

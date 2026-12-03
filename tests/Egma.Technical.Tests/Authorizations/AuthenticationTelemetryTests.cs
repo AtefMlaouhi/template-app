@@ -145,6 +145,18 @@ public sealed class AuthenticationTelemetryTests : IDisposable
     }
 
     [Fact]
+    public async Task Forbidden_UsesHttpContextUserWhenEventPrincipalIsMissing()
+    {
+        var httpContext = CreateHttpContext();
+        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(AuthClaimTypes.UserId, "user-7")], "Bearer"));
+        var context = new ForbiddenContext(httpContext, _scheme, new JwtBearerOptions()) { Principal = null! };
+
+        await _events.Forbidden(context);
+
+        Assert.Equal("user-7", Assert.Single(_activities).GetTagItem("enduser.id"));
+    }
+
+    [Fact]
     public async Task Events_LogStructuredUserAndClaimInformation()
     {
         var logger = new CapturingLogger();

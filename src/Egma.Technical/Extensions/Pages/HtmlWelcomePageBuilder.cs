@@ -12,9 +12,17 @@ internal static class HtmlWelcomePageBuilder
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var reader = new EmbeddedResourcesReader();
-        var index = reader.EmbeddedResources.SingleOrDefault(r => r.FileName == "index.html");
-        var part = reader.EmbeddedResources.SingleOrDefault(r => r.FileName == "part.html");
+        return CreateHtml(options, new EmbeddedResourcesReader().EmbeddedResources);
+    }
+
+    internal static EmbeddedResource CreateHtml(WelcomePageOptions options, IEnumerable<EmbeddedResource> embeddedResources)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(embeddedResources);
+
+        var resources = embeddedResources.ToArray();
+        var index = resources.SingleOrDefault(r => r.FileName == "index.html");
+        var part = resources.SingleOrDefault(r => r.FileName == "part.html");
 
         if (index == null)
             throw new InvalidOperationException("The embedded resource 'index.html' was not found.");

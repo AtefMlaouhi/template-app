@@ -1,4 +1,5 @@
 using Egma.Technical.Extensions.Pages;
+using Egma.Technical.Extensions.Pages.Infrastructure;
 using HtmlAgilityPack;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -59,6 +60,64 @@ public class WelcomePageTests
         Assert.True(footer.Contains(yearBefore.ToString()) || footer.Contains(DateTime.Now.Year.ToString()));
         Assert.DoesNotContain("#Path#", first.Content);
         Assert.DoesNotContain("#Description#", first.Content);
+    }
+
+    [Fact]
+    public void PageBuilder_RejectsMissingIndexResource()
+    {
+        var resources = new[] { EmbeddedResource.Create("part.html", "<p>part</p>", "text/html") };
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => HtmlWelcomePageBuilder.CreateHtml(new WelcomePageOptions(), resources));
+
+        Assert.Equal("The embedded resource 'index.html' was not found.", exception.Message);
+    }
+
+    [Fact]
+    public void PageBuilder_RejectsMissingPartResource()
+    {
+        var resources = CreateResources(CreateIndex(), includePart: false);
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => HtmlWelcomePageBuilder.CreateHtml(new WelcomePageOptions(), resources));
+
+        Assert.Equal("The embedded resource 'part.html' was not found.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(false, true, true, "servicename")]
+    [InlineData(true, false, true, "description")]
+    [InlineData(true, true, false, "footer")]
+    public void PageBuilder_RejectsMissingRequiredHtmlElements(
+        bool includeServiceName, bool includeDescription, bool includeFooter, string missingElement)
+    {
+        var resources = CreateResources(CreateIndex(includeServiceName, includeDescription, includeFooter));
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => HtmlWelcomePageBuilder.CreateHtml(new WelcomePageOptions { ServiceName = "Test service" }, resources));
+
+        Assert.Contains($"The '{missingElement}' element was not found", exception.Message);
+    }
+
+    [Fact]
+    public void PageBuilder_AllowsMissingTitleElement()
+    {
+        var resources = CreateResources(CreateIndex(includeTitle: false));
+
+        var page = HtmlWelcomePageBuilder.CreateHtml(
+            new WelcomePageOptions { Title = "Configured title", ServiceName = "Test service" }, resources);
+
+        var document = new HtmlDocument();
+        document.LoadHtml(page.Content);
+        Assert.Null(document.DocumentNode.SelectSingleNode("//head/title"));
+    }
+
+    [Fact]
+    public void PageBuilder_RejectsMissingResourceCollection()
+    {
+        Assert.Throws<ArgumentNullException>(
+            "embeddedResources",
+            () => HtmlWelcomePageBuilder.CreateHtml(new WelcomePageOptions(), null!));
     }
 
     [Fact]
@@ -171,4 +230,25 @@ public class WelcomePageTests
         using var reader = new StreamReader(context.Response.Body);
         return await reader.ReadToEndAsync();
     }
+
+    private static EmbeddedResource[] CreateResources(string indexContent, bool includePart = true)
+    {
+        var resources = new List<EmbeddedResource>
+        {
+            EmbeddedResource.Create("index.html", indexContent, "text/html")
+        };
+        if (includePart)
+            resources.Add(EmbeddedResource.Create("part.html", "<p><a href=\"#Path#\">#Description#</a></p>", "text/html"));
+        return [.. resources];
+    }
+
+    private static string CreateIndex(
+        bool includeServiceName = true,
+        bool includeDescription = true,
+        bool includeFooter = true,
+        bool includeTitle = true)
+        => $"<html><head>{(includeTitle ? "<title>Template</title>" : string.Empty)}</head><body>" +
+           $"{(includeServiceName ? "<p id=\"servicename\"></p>" : string.Empty)}" +
+           $"{(includeDescription ? "<div id=\"description\"></div>" : string.Empty)}" +
+           $"{(includeFooter ? "<p id=\"footer\"></p>" : string.Empty)}</body></html>";
 }

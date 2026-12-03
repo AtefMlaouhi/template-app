@@ -10,7 +10,7 @@ using Egma.Technical.Domain.Core.Interfaces;
 
 
 [ExcludeFromCodeCoverage]
-internal class AuditableDataInterceptor(IHttpContextAccessor httpContextAccessor, IDateTimeProvider providerDate) : SaveChangesInterceptor
+internal class AuditableDataInterceptor(IHttpContextAccessor httpContextAccessor, TimeProvider timeProvider) : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -36,12 +36,12 @@ internal class AuditableDataInterceptor(IHttpContextAccessor httpContextAccessor
             switch (entry.State)
             {
                 case EntityState.Added:
-                    entry.Entity.CreatedAt = providerDate.UtcNow;
+                    entry.Entity.CreatedAt = timeProvider.GetUtcNow().UtcDateTime;
                     entry.Entity.CreatedBy = GetUserId();
                     break;
                 case EntityState.Modified:
                     entry.Entity.UpdatedBy = GetUserId();
-                    entry.Entity.UpdatedOn = providerDate.UtcNow;
+                    entry.Entity.UpdatedOn = timeProvider.GetUtcNow().UtcDateTime;
                     break;
             }
         }
@@ -50,7 +50,7 @@ internal class AuditableDataInterceptor(IHttpContextAccessor httpContextAccessor
         {
             if (entity.IsDeleted)
             {
-                entity.DeletedAt = providerDate.UtcNow;
+                entity.DeletedAt = timeProvider.GetUtcNow().UtcDateTime;
                 entity.DeletedBy = GetUserId();
             }
         }

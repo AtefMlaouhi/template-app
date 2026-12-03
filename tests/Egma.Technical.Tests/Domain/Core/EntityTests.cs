@@ -36,8 +36,25 @@ public class EntityTests
         Assert.False(first.Equals("not an entity"));
     }
 
+    [Fact]
+    public void Entity_DefaultIdsAreNotEqualUnlessTheyAreTheSameReference()
+    {
+        var first = new TestIntEntity(0);
+        var second = new TestIntEntity(0);
+
+        Assert.True(first.Equals(first));
+        Assert.False(first.Equals(second));
+        Assert.False(first == second);
+        Assert.True(first != second);
+        Assert.False(first.Equals(new TestIntEntity(1)));
+    }
+
     private sealed class TestEntity(Guid id) : Entity<Guid>(id)
     {
         public void AddEvent(IDomainEvent domainEvent) => RaiseDomainEvent(domainEvent);
+    }
+
+    private sealed class TestIntEntity(int id) : Entity<int>(id)
+    {
     }
 }
