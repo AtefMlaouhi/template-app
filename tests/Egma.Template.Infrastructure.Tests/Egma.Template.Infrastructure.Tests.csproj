@@ -15,6 +15,13 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Egma.Technical.Tests\Authorizations\AuthenticationTelemetryTests.cs" Link="Authorizations\AuthenticationTelemetryTests.cs" />
+    <Compile Include="..\Egma.Technical.Tests\Authorizations\IdentityProviderTelemetryTests.cs" Link="Authorizations\IdentityProviderTelemetryTests.cs" />
+    <Compile Include="..\Egma.Technical.Tests\Correlation\CorrelationJobFilterTests.cs" Link="Correlation\CorrelationJobFilterTests.cs" />
+    <Compile Include="..\Egma.Technical.Tests\Correlation\CorrelationMessageFiltersTests.cs" Link="Correlation\CorrelationMessageFiltersTests.cs" />
+    <Compile Include="..\Egma.Technical.Tests\Database\Interceptors\DatabaseCommandPerformanceInterceptorTests.cs" Link="Database\Interceptors\DatabaseCommandPerformanceInterceptorTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Egma.Template.Application\Egma.Template.Application.csproj" />
     <ProjectReference Include="..\..\src\Egma.Template.Infrastructure\Egma.Template.Infrastructure.csproj" />
   </ItemGroup>

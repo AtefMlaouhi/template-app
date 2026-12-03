@@ -7,14 +7,14 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|AnyCPU'">
-    <NoWarn>CS1591,CS8603,CS8618,CS8604,CS8625,CA1869</NoWarn>
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS1591;CS8603;CS8618;CS8604;CS8625;CA1869</NoWarn>
   </PropertyGroup>
   <PropertyGroup>
     <NoWarn>$(NoWarn);S4050;S3453</NoWarn>
   </PropertyGroup>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 </Project>

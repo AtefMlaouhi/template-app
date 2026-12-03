@@ -1,4 +1,5 @@
-using Egma.Template.Application.Abstractions.Messaging.Publisher;
+using Egma.Technical.Abstractions.Messaging.Publisher;
+using Egma.Technical.Abstractions.Repositories;
 using Egma.Template.Application.Abstractions.Repositories;
 using Egma.Template.Application.Features.IntegrationEvents;
 using Egma.Template.Application.Features.Items.Commands.Create;

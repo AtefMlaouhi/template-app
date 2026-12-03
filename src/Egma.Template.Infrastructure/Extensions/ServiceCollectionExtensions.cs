@@ -1,25 +1,27 @@
 using MassTransit;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Refit;
 
 namespace Egma.Template.Infrastructure.Extensions;
 
-using Application.Abstractions.ExternalServices;
-using Application.Abstractions.Messaging.Publisher;
-using Application.Abstractions.Repositories;
-using Application.Abstractions.Tenants.Interfaces;
+using Egma.Technical.Abstractions.ExternalServices;
+using Egma.Technical.Abstractions.Messaging.Publisher;
+using Egma.Technical.Abstractions.Repositories;
+using Egma.Technical.Abstractions.Tenants.Interfaces;
+using Egma.Template.Application.Abstractions.Repositories;
+using Egma.Template.Application.Abstractions.Tenants.Interfaces;
 using Application.Extensions.Options;
-using Configurations;
-using Correlation;
+using Egma.Technical.Configurations;
+using Egma.Technical.Correlation;
+using Egma.Technical.Database.Interceptors;
 using Database;
 using Database.Interceptors;
 using DateTimeProvider;
-using Domain.Core.Interfaces;
+using Egma.Technical.Domain.Core.Interfaces;
 using ExternalServices.ItemCatalog;
-using Health;
+using Egma.Technical.Health;
 using Jobs;
 using Messaging;
 using Messaging.Consumers;

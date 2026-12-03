@@ -1,14 +1,14 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
+using System.Reflection;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Egma.Template.Application.Extensions;
 
 using Marker;
-using Abstractions.Behaviors;
-using Abstractions.Messaging.Commands;
-using Abstractions.Messaging.Publisher;
+using Technical.Abstractions.Behaviors;
+using Technical.Abstractions.Messaging.Commands;
+using Technical.Abstractions.Messaging.Publisher;
 using Extensions.Options;
-using System.Reflection;
 
 [ExcludeFromCodeCoverage]
 public static class ServiceCollectionExtensions

@@ -1,7 +1,7 @@
 namespace Egma.Template.Domain.Items;
 
-using Core;
-using Core.Interfaces;
+using Technical.Domain.Core;
+using Technical.Domain.Core.Interfaces;
 using Events;
 
 /// <summary>Example aggregate: replace it with your own domain.</summary>

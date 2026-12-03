@@ -2,7 +2,7 @@ using Refit;
 
 namespace Egma.Template.Infrastructure.ExternalServices.ItemCatalog;
 
-using Application.Abstractions.ExternalServices;
+using Egma.Technical.Abstractions.ExternalServices;
 
 /// <summary>Remote catalog API (configured by <c>ExternalServices:ItemCatalog:BaseUrl</c>).</summary>
 public interface IItemCatalogApi

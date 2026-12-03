@@ -34,5 +34,6 @@
     <ItemGroup>
         <ProjectReference Include="..\Egma.Template.Application\Egma.Template.Application.csproj" />
         <ProjectReference Include="..\Egma.Template.Domain\Egma.Template.Domain.csproj" />
+        <ProjectReference Include="..\Egma.Technical\Egma.Technical.csproj" />
     </ItemGroup>
 </Project>

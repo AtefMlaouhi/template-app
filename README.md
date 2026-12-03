@@ -15,7 +15,7 @@ src/
   Egma.Template.Infrastructure  EF Core, MassTransit/outbox, Hangfire jobs, auth, corrélation, services externes
   Egma.Template.Api             Minimal APIs versionnées, OpenAPI, exceptions → ProblemDetails, logs, OTel, Hangfire
   Egma.Template.Contract        DTOs, événements d'intégration, client Refit de l'API
-  Egma.Template.Shared          Utilitaires
+  Egma.Technical                Aspects techniques transverses (NuGet)
 tests/
   Domain / Application / Infrastructure / Integration (Testcontainers) / Architecture (NetArchTest)
 ```
@@ -83,6 +83,7 @@ En UAT/Prod, les migrations (y compris celles de `MassTransitDbContext`, qui cr�
 
 ```bash
 dotnet test Egma.Template.slnx   # les tests d'intégration démarrent SQL Server via Testcontainers (Docker requis)
+dotnet test tests/Egma.Technical.Tests --collect:"XPlat Code Coverage"   # tests techniques et rapport Cobertura, sans conteneurs
 ```
 
 ## Ajouter une fonctionnalité

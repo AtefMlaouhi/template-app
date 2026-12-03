@@ -1,6 +1,6 @@
 namespace Egma.Template.Application.Abstractions.Tenants.Interfaces;
 
-using Domain.Tenants;
+using Egma.Template.Domain.Tenants;
 
 public interface ITenantManagementService
 {

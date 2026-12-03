@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Egma.Technical.Http;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.Options;
 using Swashbuckle.AspNetCore.SwaggerGen;
@@ -11,16 +12,16 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace Egma.Template.Api.Extensions;
 
-using Options;
 using Features;
 using Common;
-using Loggings;
-using Observability;
-using Infrastructure.Authorizations;
-using Infrastructure.Configurations;
+using Egma.Technical.Swagger;
+using Egma.Technical.Logging;
+using Egma.Technical.Observability;
+using Egma.Technical.Authorizations;
+using Egma.Technical.Configurations;
 using Egma.Template.Api.Marker;
 using Microsoft.AspNetCore.Authorization;
-using Egma.Template.Api.Middlewares.Exceptions;
+using Egma.Technical.Exceptions;
 
 [ExcludeFromCodeCoverage]
 internal static class ServiceCollectionExtensions

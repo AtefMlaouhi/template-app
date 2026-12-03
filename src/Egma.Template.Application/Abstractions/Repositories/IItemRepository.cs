@@ -1,6 +1,6 @@
 namespace Egma.Template.Application.Abstractions.Repositories;
 
-using Domain.Items;
+using Egma.Template.Domain.Items;
 
 public interface IItemRepository
 {

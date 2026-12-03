@@ -1,14 +1,17 @@
 namespace Egma.Template.Api;
 
 using Infrastructure.Extensions;
-using Infrastructure.Configurations;
+using Egma.Technical.Configurations;
+using Egma.Technical.Extensions;
+using Egma.Technical.Jobs;
+using Egma.Technical.Logging;
+using Egma.Technical.Middlewares;
+using Egma.Technical.Http;
+using Egma.Technical.Observability;
 using Extensions;
-using Extensions.EndPointExtensions;
-using Extensions.Loggings;
-using Middleware;
+using Features;
 using Application.Extensions;
-using Extensions.Pages;
-using Extensions.Observability;
+using Egma.Technical.Extensions.Pages;
 
 [ExcludeFromCodeCoverage]
 internal static class DependencyInjection
@@ -59,7 +62,7 @@ internal static class DependencyInjection
         app.UseResponseCompression();
         app.UseBackgroundJobs();
         app.UseRecurringJobs();
-        app.MapEndpoints();
+        app.MapVersionedEndpoints<IV1Endpoint>(1);
     }
 
     private static void UseSwagger(this WebApplication app)

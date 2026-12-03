@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Egma.Template.Infrastructure.Database;
 
-using Application.Abstractions.Repositories;
+using Egma.Technical.Abstractions.Repositories;
 using Application.Extensions.Options;
 using Configurations.MassTransits;
 using Domain.Items;

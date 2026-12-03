@@ -50,20 +50,16 @@
     <PackageReference Include="Serilog.Sinks.Sentry" />
     <PackageReference Include="Serilog.Sinks.OpenTelemetry" />
     <PackageReference Include="Serilog.Sinks.Seq" />
-    <PackageReference Include="HtmlAgilityPack" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Egma.Template.Application\Egma.Template.Application.csproj" />
     <ProjectReference Include="..\Egma.Template.Infrastructure\Egma.Template.Infrastructure.csproj" />
     <ProjectReference Include="..\Egma.Template.Contract\Egma.Template.Contract.csproj" />
-    <ProjectReference Include="..\Egma.Template.Shared\Egma.Template.Shared.csproj" />
+    <ProjectReference Include="..\Egma.Technical\Egma.Technical.csproj" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
       <_Parameter1>Egma.Template.Integration.Tests</_Parameter1>
     </AssemblyAttribute>
-  </ItemGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="wwwroot\**" />
   </ItemGroup>
 </Project>

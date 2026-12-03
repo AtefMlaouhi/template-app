@@ -5,8 +5,8 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Egma.Template.Infrastructure.Database.Interceptors;
 
-using Infrastructure.Extensions;
-using Domain.Core.Interfaces;
+using Egma.Technical.Extensions;
+using Egma.Technical.Domain.Core.Interfaces;
 
 
 [ExcludeFromCodeCoverage]

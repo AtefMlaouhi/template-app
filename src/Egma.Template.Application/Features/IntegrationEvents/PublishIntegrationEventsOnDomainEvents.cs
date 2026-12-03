@@ -1,7 +1,7 @@
 namespace Egma.Template.Application.Features.IntegrationEvents;
 
-using Abstractions.Messaging.DomainEvents;
-using Abstractions.Messaging.Publisher;
+using Egma.Technical.Abstractions.Messaging.DomainEvents;
+using Egma.Technical.Abstractions.Messaging.Publisher;
 using Contract.IntegrationEvents;
 using Domain.Items.Events;
 

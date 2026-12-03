@@ -2,7 +2,7 @@ namespace Egma.Template.Api.Features.OutboxArchive;
 
 using Egma.Template.Api.Common;
 using Egma.Template.Api.Features;
-using Egma.Template.Infrastructure.Authorizations;
+using Egma.Technical.Authorizations;
 using Egma.Template.Infrastructure.Database;
 using Egma.Template.Infrastructure.Messaging;
 using Microsoft.EntityFrameworkCore;

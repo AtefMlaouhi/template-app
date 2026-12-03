@@ -2,7 +2,8 @@ using Microsoft.AspNetCore.Http;
 
 namespace Egma.Template.Infrastructure.Tenants;
 
-using Application.Abstractions.Tenants.Interfaces;
+using Egma.Technical.Abstractions.Tenants.Interfaces;
+using Egma.Template.Application.Abstractions.Tenants.Interfaces;
 
 public class CurrentTenantService(IHttpContextAccessor httpContextAccessor, ITenantManagementService tenantManagementService) : ICurrentTenantService
 {

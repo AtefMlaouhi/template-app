@@ -8,7 +8,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Egma.Template.Domain\Egma.Template.Domain.csproj" />
-    <ProjectReference Include="..\Egma.Template.Shared\Egma.Template.Shared.csproj" />
+    <ProjectReference Include="..\Egma.Technical\Egma.Technical.csproj" />
     <ProjectReference Include="..\Egma.Template.Contract\Egma.Template.Contract.csproj" />
   </ItemGroup>
   <ItemGroup>

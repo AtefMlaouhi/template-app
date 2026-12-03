@@ -1,7 +1,7 @@
 namespace Egma.Template.Application.Features.Items.Commands.Create;
 
-using Abstractions.Messaging.Commands;
-using Abstractions.Repositories;
+using Egma.Technical.Abstractions.Messaging.Commands;
+using Egma.Template.Application.Abstractions.Repositories;
 using Domain.Items;
 using Models;
 

@@ -11,9 +11,10 @@
     <Project Path="src/Egma.Template.Contract/Egma.Template.Contract.csproj" />
     <Project Path="src/Egma.Template.Domain/Egma.Template.Domain.csproj" />
     <Project Path="src/Egma.Template.Infrastructure/Egma.Template.Infrastructure.csproj" />
-    <Project Path="src/Egma.Template.Shared/Egma.Template.Shared.csproj" />
+    <Project Path="src/Egma.Technical/Egma.Technical.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Egma.Technical.Tests/Egma.Technical.Tests.csproj" />
     <Project Path="tests/Egma.Template.Application.Tests/Egma.Template.Application.Tests.csproj" />
     <Project Path="tests/Egma.Template.Architecture.Tests/Egma.Template.Architecture.Tests.csproj" />
     <Project Path="tests/Egma.Template.Domain.Tests/Egma.Template.Domain.Tests.csproj" />

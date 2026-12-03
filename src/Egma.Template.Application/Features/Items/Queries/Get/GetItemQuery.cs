@@ -1,7 +1,7 @@
 namespace Egma.Template.Application.Features.Items.Queries.Get;
 
-using Abstractions.Messaging.Queries;
-using Abstractions.Repositories;
+using Egma.Technical.Abstractions.Messaging.Queries;
+using Egma.Template.Application.Abstractions.Repositories;
 using Domain.Items;
 using Models;
 

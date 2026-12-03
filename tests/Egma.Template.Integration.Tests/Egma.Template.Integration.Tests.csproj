@@ -13,6 +13,13 @@
         <PackageReference Include="Testcontainers.Redis" />
     </ItemGroup>
     <ItemGroup>
+        <Compile Include="../Egma.Technical.Tests/Exceptions/ExceptionHandlingTests.cs" Link="ExceptionHandlingTests.cs" />
+        <Compile Include="../Egma.Technical.Tests/Observability/ObservabilityResourceTests.cs" Link="ObservabilityResourceTests.cs" />
+        <Compile Include="../Egma.Technical.Tests/Middlewares/LogEnricherMiddlewareTests.cs" Link="LogEnricherMiddlewareTests.cs" />
+        <Compile Include="../Egma.Technical.Tests/Jobs/HangfireDashboardAuthenticationTests.cs" Link="HangfireDashboardAuthenticationTests.cs" />
+        <Compile Include="../Egma.Technical.Tests/Logging/RequestLogLevelTests.cs" Link="RequestLogLevelTests.cs" />
+    </ItemGroup>
+    <ItemGroup>
         <ProjectReference Include="../../src/Egma.Template.Api/Egma.Template.Api.csproj" />
         <ProjectReference Include="../../src/Egma.Template.Infrastructure/Egma.Template.Infrastructure.csproj" />
     </ItemGroup>

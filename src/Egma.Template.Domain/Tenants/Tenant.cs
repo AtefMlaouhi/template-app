@@ -1,7 +1,7 @@
 namespace Egma.Template.Domain.Tenants;
 
-using Core;
-using Core.Interfaces;
+using Egma.Technical.Domain.Core;
+using Egma.Technical.Domain.Core.Interfaces;
 
 /// <summary>A tenant (e.g. one Azure AD organization) that owns and isolates its own data.</summary>
 public class Tenant : Entity<TenantId>, IAggregateRoot

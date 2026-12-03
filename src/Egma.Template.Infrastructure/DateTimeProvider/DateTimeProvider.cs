@@ -2,7 +2,7 @@
 
 namespace Egma.Template.Infrastructure.DateTimeProvider;
 
-using Domain.Core.Interfaces;
+using Egma.Technical.Domain.Core.Interfaces;
 
 public class DateTimeProvider : IDateTimeProvider
 {

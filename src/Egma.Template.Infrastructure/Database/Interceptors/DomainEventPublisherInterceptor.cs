@@ -2,8 +2,8 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Egma.Template.Infrastructure.Database.Interceptors;
 
-using Domain.Core.Interfaces;
-using Application.Abstractions.Messaging.DomainEvents;
+using Egma.Technical.Domain.Core.Interfaces;
+using Egma.Technical.Abstractions.Messaging.DomainEvents;
 
 [ExcludeFromCodeCoverage]
 internal sealed class DomainEventPublisherInterceptor(IPublisher publisher) : SaveChangesInterceptor

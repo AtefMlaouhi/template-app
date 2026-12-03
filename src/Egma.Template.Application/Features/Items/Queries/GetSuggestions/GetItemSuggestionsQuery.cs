@@ -1,7 +1,7 @@
 namespace Egma.Template.Application.Features.Items.Queries.GetSuggestions;
 
-using Abstractions.ExternalServices;
-using Abstractions.Messaging.Queries;
+using Egma.Technical.Abstractions.ExternalServices;
+using Egma.Technical.Abstractions.Messaging.Queries;
 
 public sealed record GetItemSuggestionsQuery(string Prefix) : IQuery<IReadOnlyList<string>>;
 

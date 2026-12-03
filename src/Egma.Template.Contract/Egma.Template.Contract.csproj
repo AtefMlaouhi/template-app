@@ -9,6 +9,6 @@
         <PackageReference Include="Microsoft.Extensions.Http" />
     </ItemGroup>
     <ItemGroup>
-        <ProjectReference Include="..\Egma.Template.Shared\Egma.Template.Shared.csproj" />
+        <ProjectReference Include="..\Egma.Technical\Egma.Technical.csproj" />
     </ItemGroup>
 </Project>

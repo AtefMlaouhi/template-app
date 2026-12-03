@@ -8,9 +8,10 @@ using Application.Features.Items.Queries.Get;
 using Application.Features.Items.Queries.GetAll;
 using Application.Features.Items.Queries.GetSuggestions;
 using Common;
+using Egma.Technical.Http;
 using Contract.Items.Requests;
 using Contract.Items.Responses;
-using Infrastructure.Authorizations;
+using Egma.Technical.Authorizations;
 
 /// <summary>Example CRUD endpoints: reading requires the default policy, writing requires the User policy.</summary>
 public sealed class ItemsEndpointsDefinition : IV1Endpoint

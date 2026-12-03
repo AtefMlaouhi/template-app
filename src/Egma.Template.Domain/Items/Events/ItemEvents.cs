@@ -1,6 +1,6 @@
 namespace Egma.Template.Domain.Items.Events;
 
-using Core;
+using Egma.Technical.Domain.Core;
 
 public sealed class ItemCreated(ItemId itemId, string name) : DomainEvent
 {

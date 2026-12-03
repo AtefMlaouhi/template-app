@@ -1,8 +1,8 @@
 namespace Egma.Template.Architecture.Tests;
 
-using Application.Abstractions.Messaging.Commands;
-using Application.Abstractions.Messaging.DomainEvents;
-using Application.Abstractions.Messaging.Queries;
+using Egma.Technical.Abstractions.Messaging.Commands;
+using Egma.Technical.Abstractions.Messaging.DomainEvents;
+using Egma.Technical.Abstractions.Messaging.Queries;
 
 public class ApplicationTests : BaseTests
 {
@@ -214,8 +214,8 @@ public class ApplicationTests : BaseTests
             "System.Net",
             "System.IO",
             "MassTransit",
-            "Egma.Template.Application.Abstractions.ExternalServices",
-            "Egma.Template.Application.Abstractions.Repositories.IUnityOfWork"
+            "Egma.Technical.Abstractions.ExternalServices",
+            "Egma.Technical.Abstractions.Repositories.IUnityOfWork"
         ];
         var handlers = Types.InAssembly(ApplicationAssembly)
           .That()

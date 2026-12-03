@@ -1,6 +1,6 @@
 namespace Egma.Template.Infrastructure.Repositories;
 
-using Application.Abstractions.Repositories;
+using Egma.Template.Application.Abstractions.Repositories;
 using Database;
 using Domain.Items;
 

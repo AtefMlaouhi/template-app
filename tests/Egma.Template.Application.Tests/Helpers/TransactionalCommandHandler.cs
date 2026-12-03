@@ -1,6 +1,6 @@
-using Egma.Template.Application.Abstractions.Behaviors;
-using Egma.Template.Application.Abstractions.Messaging.Commands;
-using Egma.Template.Application.Abstractions.Repositories;
+using Egma.Technical.Abstractions.Behaviors;
+using Egma.Technical.Abstractions.Messaging.Commands;
+using Egma.Technical.Abstractions.Repositories;
 
 namespace Egma.Template.Application.Tests.Helpers;
 

@@ -2,13 +2,13 @@ using MassTransit;
 
 namespace Egma.Template.Infrastructure.Messaging;
 
-using Application.Abstractions.Messaging.Publisher;
+using Egma.Technical.Abstractions.Messaging.Publisher;
 using Contract.IntegrationEvents;
 
 internal sealed class MassTransitIntegrationEventPublisher(IPublishEndpoint publishEndpoint)
     : IIntegrationEventPublisher
 {
     public Task PublishAsync<TIntegrationEvent>(TIntegrationEvent integrationEvent, CancellationToken cancellationToken)
-        where TIntegrationEvent : class, IIntegrationEvent
+        where TIntegrationEvent : class, IIntegrationEventMarker
         => publishEndpoint.Publish(integrationEvent, cancellationToken);
 }

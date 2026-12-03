@@ -14,6 +14,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Egma.Technical.Tests\Abstractions\Behaviors\LoggingBehaviorTest.cs" Link="Abstractions\Behaviors\LoggingBehaviorTest.cs" />
+    <Compile Include="..\Egma.Technical.Tests\Abstractions\Behaviors\TransactionBehaviorTest.cs" Link="Abstractions\Behaviors\TransactionBehaviorTest.cs" />
+    <Compile Include="..\Egma.Technical.Tests\Abstractions\Behaviors\ValidationBehaviorTest.cs" Link="Abstractions\Behaviors\ValidationBehaviorTest.cs" />
+    <Compile Include="..\Egma.Technical.Tests\Abstractions\Messaging\OrderedNotificationPublisherTest.cs" Link="Abstractions\Messaging\OrderedNotificationPublisherTest.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Egma.Template.Application\Egma.Template.Application.csproj" />
     <ProjectReference Include="..\..\src\Egma.Template.Domain\Egma.Template.Domain.csproj" />
     <ProjectReference Include="..\..\src\Egma.Template.Infrastructure\Egma.Template.Infrastructure.csproj" />

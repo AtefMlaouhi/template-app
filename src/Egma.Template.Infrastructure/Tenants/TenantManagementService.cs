@@ -1,7 +1,7 @@
 namespace Egma.Template.Infrastructure.Tenants;
 
 using Database;
-using Application.Abstractions.Tenants.Interfaces;
+using Egma.Template.Application.Abstractions.Tenants.Interfaces;
 using Domain.Tenants;
 
 public class TenantManagementService(AppDbContext dbContext) : ITenantManagementService

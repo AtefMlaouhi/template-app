@@ -1,11 +1,12 @@
-namespace Egma.Template.Contract.Clients;
-
-using Items;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Refit;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+
+namespace Egma.Template.Contract.Clients;
+
+using Items;
 
 public static class TemplateApiClientServiceCollectionExtensions
 {
