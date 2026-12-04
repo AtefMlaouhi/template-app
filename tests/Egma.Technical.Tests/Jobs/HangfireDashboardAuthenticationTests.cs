@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using OidcAuthenticationFailedContext = Microsoft.AspNetCore.Authentication.OpenIdConnect.AuthenticationFailedContext;
 using OidcMessageReceivedContext = Microsoft.AspNetCore.Authentication.OpenIdConnect.MessageReceivedContext;
 using OidcTokenValidatedContext = Microsoft.AspNetCore.Authentication.OpenIdConnect.TokenValidatedContext;
@@ -52,7 +53,7 @@ public sealed class HangfireDashboardAuthenticationTests
             using var response = await client.GetAsync(path);
 
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-            Assert.Contains("/hangfire/login", response.Headers.Location!.OriginalString);
+            Assert.StartsWith("http://localhost:8084/realms/test/authorize", response.Headers.Location!.AbsoluteUri);
         }
         finally
         {
@@ -79,6 +80,8 @@ public sealed class HangfireDashboardAuthenticationTests
         Assert.Null(dashboard.Metadata.GetMetadata<IAllowAnonymous>());
         Assert.Contains(dashboard.Metadata.GetOrderedMetadata<IAuthorizeData>(),
             metadata => metadata.Policy == HangfireDashboardExtensions.DashboardPolicy);
+        Assert.DoesNotContain(((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>(), endpoint => endpoint.RoutePattern.RawText == "/hangfire/login");
     }
 
     [Fact]
@@ -94,7 +97,7 @@ public sealed class HangfireDashboardAuthenticationTests
         Assert.Equal(".Standard.Hangfire", cookies.Cookie.Name);
         Assert.True(cookies.Cookie.HttpOnly);
         Assert.Equal(CookieSecurePolicy.Always, cookies.Cookie.SecurePolicy);
-        Assert.Equal("/hangfire/login", cookies.LoginPath.Value);
+        Assert.Equal(HangfireDashboardExtensions.OpenIdConnectScheme, cookies.ForwardChallenge);
         Assert.NotNull(policy);
         Assert.Equal([HangfireDashboardExtensions.CookieScheme], policy.AuthenticationSchemes);
         Assert.Contains(policy.Requirements, requirement => requirement is DenyAnonymousAuthorizationRequirement);
@@ -125,7 +128,7 @@ public sealed class HangfireDashboardAuthenticationTests
         await using var provider = builder.Services.BuildServiceProvider();
         var cookie = provider.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
             .Get(HangfireDashboardExtensions.CookieScheme);
-        Assert.Equal("/hangfire/login", cookie.LoginPath.Value);
+        Assert.Equal(HangfireDashboardExtensions.OpenIdConnectScheme, cookie.ForwardChallenge);
     }
 
     [Fact]
@@ -156,8 +159,6 @@ public sealed class HangfireDashboardAuthenticationTests
 
         await cookies.Events.ValidatePrincipal(new CookieValidatePrincipalContext(http, cookieScheme, cookies,
             new AuthenticationTicket(principal, properties, cookieScheme.Name)));
-        await cookies.Events.RedirectToLogin(new RedirectContext<CookieAuthenticationOptions>(http, cookieScheme, cookies, properties, "/login"));
-        Assert.Equal("/login", http.Response.Headers.Location.ToString());
         await cookies.Events.RedirectToAccessDenied(new RedirectContext<CookieAuthenticationOptions>(http, cookieScheme, cookies, properties, "/denied"));
         Assert.Equal(StatusCodes.Status403Forbidden, http.Response.StatusCode);
 
@@ -190,6 +191,12 @@ public sealed class HangfireDashboardAuthenticationTests
         });
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         builder.AddBackgroundJobDashboardAuthentication();
+        builder.Services.Configure<OpenIdConnectOptions>(HangfireDashboardExtensions.OpenIdConnectScheme, options =>
+            options.Configuration = new OpenIdConnectConfiguration
+            {
+                AuthorizationEndpoint = "http://localhost:8084/realms/test/authorize",
+                TokenEndpoint = "http://localhost:8084/realms/test/token"
+            });
         return builder;
     }
 

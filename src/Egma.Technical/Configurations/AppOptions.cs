@@ -1,14 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Egma.Template.Application.Extensions.Options;
+namespace Egma.Technical.Configurations;
 
-[ExcludeFromCodeCoverage]
 public sealed class AppOptions
 {
     public const string ConfigurationSectionKey = "Options";
 
     [Required]
     public required string AppSchema { get; init; }
+
     [Required]
     public required string MassTransitSchema { get; init; }
 }

@@ -1,7 +1,7 @@
 namespace Egma.Template.Infrastructure.Database.Configurations.MassTransits;
 
 /// <summary>
-/// Trigger copying every message written to the MassTransit outbox into <see cref="Messaging.OutboxMessageArchive"/>,
+/// Trigger copying every message written to the MassTransit outbox into <see cref="Egma.Technical.Messaging.OutboxMessageArchive"/>,
 /// in the same transaction. It is created by the <c>add-outbox-message-archive-trigger</c> migration.
 /// </summary>
 internal static class OutboxMessageArchiveTrigger

@@ -1,5 +1,4 @@
 using Hangfire;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Egma.Technical.Authorizations;
@@ -26,17 +25,10 @@ public static class HangfireDashboardExtensions
                 cookie.Cookie.Name = ".Standard.Hangfire";
                 cookie.Cookie.HttpOnly = true;
                 cookie.Cookie.SecurePolicy = cookieSecurePolicy;
-                cookie.LoginPath = "/hangfire/login";
+                cookie.ForwardChallenge = OpenIdConnectScheme;
                 cookie.Events.OnValidatePrincipal = context =>
                 {
                     AuthorizationTelemetry.RecordAuthentication(context.HttpContext, context.Scheme.Name, "succeeded", context.Principal);
-                    return Task.CompletedTask;
-                };
-                cookie.Events.OnRedirectToLogin = context =>
-                {
-                    AuthorizationTelemetry.RecordAuthentication(context.HttpContext, context.Scheme.Name, "challenge",
-                        failureType: "MissingCookie", failureReason: "No valid dashboard session: redirecting to the identity provider login.");
-                    context.Response.Redirect(context.RedirectUri);
                     return Task.CompletedTask;
                 };
                 cookie.Events.OnRedirectToAccessDenied = context =>
@@ -119,11 +111,6 @@ public static class HangfireDashboardExtensions
 
     public static void UseBackgroundJobs(this WebApplication app)
     {
-        app.MapGet("/hangfire/login", () => Results.Challenge(
-            new AuthenticationProperties { RedirectUri = "/hangfire" },
-            [OpenIdConnectScheme])).AllowAnonymous();
-
-        // Authentication is required in every environment (Keycloak login through /hangfire/login).
         app.MapHangfireDashboard("/hangfire", new DashboardOptions { Authorization = [] })
             .RequireAuthorization(DashboardPolicy);
     }

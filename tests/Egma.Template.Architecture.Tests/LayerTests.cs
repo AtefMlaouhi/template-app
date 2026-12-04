@@ -85,11 +85,11 @@ public class LayerTests : BaseTests
         string[] busEntryPoints = ["MassTransit.IBus", "MassTransit.IBusControl", "MassTransit.IPublishEndpoint", "MassTransit.ISendEndpointProvider"];
         string[] outboxBackedPublishers =
         [
-            "Egma.Template.Infrastructure.Messaging.MassTransitIntegrationEventPublisher",
-            "Egma.Template.Infrastructure.Messaging.OutboxReplayService"
+            "Egma.Technical.Messaging.MassTransitIntegrationEventPublisher",
+            "Egma.Technical.Messaging.OutboxReplayService"
         ];
 
-        var publishers = Types.InAssemblies([ApplicationAssembly, InfrastructureAssembly, PresentationAssembly])
+        var publishers = Types.InAssemblies([ApplicationAssembly, InfrastructureAssembly, PresentationAssembly, TechnicalAssembly])
             .That()
             .HaveDependencyOnAny(busEntryPoints)
             .GetTypes()
@@ -97,6 +97,6 @@ public class LayerTests : BaseTests
             .ToList();
 
         publishers.Should().BeSubsetOf(outboxBackedPublishers);
-        publishers.Should().Contain("Egma.Template.Infrastructure.Messaging.MassTransitIntegrationEventPublisher");
+        publishers.Should().Contain("Egma.Technical.Messaging.MassTransitIntegrationEventPublisher");
     }
 }

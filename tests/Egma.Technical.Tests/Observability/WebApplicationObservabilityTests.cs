@@ -93,7 +93,7 @@ public class WebApplicationObservabilityTests
         var ef = app.Services.GetRequiredService<IOptionsMonitor<EntityFrameworkInstrumentationOptions>>().CurrentValue;
         Assert.NotNull(asp.Filter);
         var context = new DefaultHttpContext();
-        foreach (var path in new[] { "/q/health/ready", "/q/metrics", "/swagger/v1/swagger.json" })
+        foreach (var path in new[] { "/q/health", "/q/health/ready", "/q/healthy", "/q/metrics", "/swagger/v1/swagger.json" })
         {
             context.Request.Path = path;
             Assert.False(asp.Filter(context));

@@ -166,6 +166,8 @@ public static class WebApplicationLogging
         };
 
     private static bool IsTechnicalEndpoint(PathString path) =>
-        path.Equals(ObservabilityConstants.HEALTH_READY_PATH, StringComparison.OrdinalIgnoreCase)
+        path.Equals(ObservabilityConstants.HEALTH_PATH, StringComparison.OrdinalIgnoreCase)
+        || path.Equals(ObservabilityConstants.HEALTH_READY_PATH, StringComparison.OrdinalIgnoreCase)
+        || path.Equals(ObservabilityConstants.HEALTH_DETAILS_PATH, StringComparison.OrdinalIgnoreCase)
         || path.Equals(ObservabilityConstants.METRICS_PATH, StringComparison.OrdinalIgnoreCase);
 }

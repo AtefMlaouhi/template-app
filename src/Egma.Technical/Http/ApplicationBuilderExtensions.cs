@@ -1,6 +1,7 @@
 using Egma.Technical.Configurations;
 using Egma.Technical.Extensions;
 using Egma.Technical.Extensions.Pages;
+using Egma.Technical.Health;
 using Egma.Technical.Logging;
 using Egma.Technical.Middlewares;
 using Egma.Technical.Observability;
@@ -27,7 +28,7 @@ public static class ApplicationBuilderExtensions
             app.UseHttpsRedirection();
         }
         app.UseAntiforgery();
-        app.MapHealthChecks(ObservabilityConstants.HEALTH_READY_PATH).AllowAnonymous();
+        app.MapApplicationHealthChecks();
         app.UseTelemetry();
         app.UseCors(corsPolicyName);
         app.UseStaticFiles();

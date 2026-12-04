@@ -1,8 +1,8 @@
 using System.Text.Json;
-using Egma.Template.Application.Extensions.Options;
 using Egma.Template.Contract.IntegrationEvents;
 using Egma.Template.Infrastructure.Database;
-using Egma.Template.Infrastructure.Messaging;
+using Egma.Technical.Configurations;
+using Egma.Technical.Messaging;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -39,7 +39,7 @@ public class OutboxReplayServiceTests
             await dbContext.SaveChangesAsync();
 
             var service = new OutboxReplayService(
-                dbContext,
+                new MassTransitOutboxArchiveStore(dbContext),
                 publishEndpoint,
                 Substitute.For<ISendEndpointProvider>(),
                 registry,

@@ -26,7 +26,7 @@ namespace Egma.Template.Infrastructure.Database.Migrations.MassTransit
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("Egma.Template.Infrastructure.Messaging.OutboxMessageArchive", b =>
+            modelBuilder.Entity("Egma.Technical.Messaging.OutboxMessageArchive", b =>
                 {
                     b.Property<long>("ArchiveId")
                         .ValueGeneratedOnAdd()

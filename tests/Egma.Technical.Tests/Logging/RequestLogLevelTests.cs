@@ -14,9 +14,14 @@ public sealed class RequestLogLevelTests
     [InlineData(500, "/api/quotes", LogEventLevel.Error)]
     [InlineData(503, "/api/quotes", LogEventLevel.Error)]
     [InlineData(200, "/q/metrics", LogEventLevel.Verbose)]
+    [InlineData(200, "/q/health", LogEventLevel.Verbose)]
     [InlineData(200, "/q/health/ready", LogEventLevel.Verbose)]
+    [InlineData(200, "/q/healthy", LogEventLevel.Verbose)]
+    [InlineData(200, "/Q/Health", LogEventLevel.Verbose)]
     [InlineData(200, "/Q/Health/Ready", LogEventLevel.Verbose)]
+    [InlineData(503, "/q/health", LogEventLevel.Error)]
     [InlineData(503, "/q/health/ready", LogEventLevel.Error)]
+    [InlineData(503, "/q/healthy", LogEventLevel.Error)]
     public void GetRequestLogLevel_MapsStatusCodeToLevel(int statusCode, string path, LogEventLevel expected)
     {
         var httpContext = new DefaultHttpContext();

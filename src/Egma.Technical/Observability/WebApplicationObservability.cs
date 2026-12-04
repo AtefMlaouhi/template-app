@@ -142,7 +142,9 @@ public static class WebApplicationObservability
             {
                 aspNetOptions.Filter = (url) =>
                 {
-                    var shouldBeFiltered = url.Request.Path.Equals(ObservabilityConstants.HEALTH_READY_PATH)
+                    var shouldBeFiltered = url.Request.Path.Equals(ObservabilityConstants.HEALTH_PATH)
+                        || url.Request.Path.Equals(ObservabilityConstants.HEALTH_READY_PATH)
+                        || url.Request.Path.Equals(ObservabilityConstants.HEALTH_DETAILS_PATH)
                         || url.Request.Path.Equals(ObservabilityConstants.METRICS_PATH)
                         || url.Request.Path.StartsWithSegments(ObservabilityConstants.SWAGGER_PATH);
 

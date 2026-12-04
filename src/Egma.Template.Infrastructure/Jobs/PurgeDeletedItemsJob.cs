@@ -3,9 +3,7 @@ using Microsoft.Extensions.Logging;
 namespace Egma.Template.Infrastructure.Jobs;
 
 using Egma.Template.Application.Abstractions.Repositories;
-using Egma.Technical.Domain.Core.Interfaces;
 
-/// <summary>Example recurring Hangfire job: physically deletes the items soft-deleted more than 30 days ago.</summary>
 public sealed partial class PurgeDeletedItemsJob(
     IItemRepository itemRepository,
     TimeProvider timeProvider,

@@ -2,9 +2,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Egma.Template.Infrastructure.Database;
 
-using Application.Extensions.Options;
+using Egma.Technical.Configurations;
 using Configurations.MassTransits;
-using Messaging;
+using Egma.Technical.Messaging;
 using MassTransit;
 using MassTransit.EntityFrameworkCoreIntegration;
 

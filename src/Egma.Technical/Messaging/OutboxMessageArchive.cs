@@ -1,4 +1,4 @@
-namespace Egma.Template.Infrastructure.Messaging;
+namespace Egma.Technical.Messaging;
 
 public sealed class OutboxMessageArchive
 {

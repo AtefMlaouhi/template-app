@@ -8,7 +8,7 @@ public sealed partial class ValidationExceptionHandler(ILogger<ValidationExcepti
     {
         var errors = exception switch
         {
-            FluentValidation.ValidationException validationException => FromFluentValidation(validationException),
+            ValidationException validationException => FromFluentValidation(validationException),
             _ => null
         };
 

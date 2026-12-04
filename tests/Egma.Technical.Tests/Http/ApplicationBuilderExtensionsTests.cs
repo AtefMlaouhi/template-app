@@ -1,11 +1,18 @@
 using System.Net;
+using System.Security.Claims;
 using System.Text.Json;
 using Egma.Technical.Http;
+using Egma.Technical.Health;
+using Egma.Technical.Jobs;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace Egma.Technical.Tests.Http;
 
@@ -34,6 +41,15 @@ public class ApplicationBuilderExtensionsTests
         builder.AddApiHost();
         builder.AddPresentation("frontend", new OpenApiInfo { Title = "Other Service", Version = "v1" },
             typeof(ApplicationBuilderExtensionsTests).Assembly);
+        builder.AddBackgroundJobDashboardAuthentication();
+        builder.AddHealthCheckBrowserAuthentication();
+        builder.Services.Configure<OpenIdConnectOptions>(HangfireDashboardExtensions.OpenIdConnectScheme, options =>
+            options.Configuration = new OpenIdConnectConfiguration
+            {
+                AuthorizationEndpoint = "https://identity.example/realm/authorize",
+                TokenEndpoint = "https://identity.example/realm/token"
+            });
+        builder.Services.AddHealthChecks().AddCheck("sample", () => HealthCheckResult.Healthy("sample detail"));
         builder.Services.Configure<HttpsRedirectionOptions>(options => options.HttpsPort = 443);
         await using var app = builder.Build();
         app.UsePresentation("frontend", "Other Service V1", options =>
@@ -43,6 +59,10 @@ public class ApplicationBuilderExtensionsTests
             options.HasApiDescription = true;
         });
         app.MapGet("/probe", () => Results.Ok("ok")).AllowAnonymous();
+        app.MapGet("/test-login", async (HttpContext context) =>
+            await context.SignInAsync(HangfireDashboardExtensions.CookieScheme,
+                new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim(ClaimTypes.Name, "health-reader")], "Test")))).AllowAnonymous();
         app.Urls.Add("http://127.0.0.1:0");
         await app.StartAsync();
 
@@ -57,11 +77,30 @@ public class ApplicationBuilderExtensionsTests
 
         using var ui = await client.GetAsync("/swagger/index.html");
         using var health = await client.GetAsync("/q/health/ready");
+        using var healthAlias = await client.GetAsync("/q/health");
+        using var detailedHealth = await client.GetAsync("/q/healthy");
         using var home = await client.GetAsync("/");
         if (local)
         {
             Assert.Equal(HttpStatusCode.OK, ui.StatusCode);
             Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, healthAlias.StatusCode);
+            Assert.Equal(HttpStatusCode.Redirect, detailedHealth.StatusCode);
+            Assert.StartsWith("https://identity.example/realm/authorize", detailedHealth.Headers.Location!.AbsoluteUri);
+            using var login = await client.GetAsync("/test-login");
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+            using var authorizedHealth = await client.GetAsync("/q/healthy");
+            Assert.Equal(HttpStatusCode.OK, authorizedHealth.StatusCode);
+            var healthContent = await authorizedHealth.Content.ReadAsStringAsync();
+            Assert.Contains("\n  \"status\": \"Healthy\"", healthContent);
+            using var healthJson = JsonDocument.Parse(healthContent);
+            Assert.Equal("Healthy", healthJson.RootElement.GetProperty("status").GetString());
+            Assert.Equal(1, healthJson.RootElement.GetProperty("checks").GetArrayLength());
+            var sampleCheck = healthJson.RootElement.GetProperty("checks")[0];
+            Assert.Equal("sample", sampleCheck.GetProperty("name").GetString());
+            Assert.Equal("Healthy", sampleCheck.GetProperty("status").GetString());
+            Assert.Equal("sample detail", sampleCheck.GetProperty("description").GetString());
+            Assert.True(sampleCheck.GetProperty("durationMilliseconds").GetDouble() >= 0);
             Assert.Equal(HttpStatusCode.OK, home.StatusCode);
             Assert.Contains("Other Service Home", await home.Content.ReadAsStringAsync());
             using var request = new HttpRequestMessage(HttpMethod.Options, "/probe");
@@ -74,6 +113,8 @@ public class ApplicationBuilderExtensionsTests
         {
             Assert.Equal(HttpStatusCode.TemporaryRedirect, ui.StatusCode);
             Assert.Equal(HttpStatusCode.TemporaryRedirect, health.StatusCode);
+            Assert.Equal(HttpStatusCode.TemporaryRedirect, healthAlias.StatusCode);
+            Assert.Equal(HttpStatusCode.TemporaryRedirect, detailedHealth.StatusCode);
             Assert.Equal(HttpStatusCode.TemporaryRedirect, home.StatusCode);
             Assert.Equal("https", home.Headers.Location!.Scheme);
         }

@@ -2,7 +2,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Egma.Template.Infrastructure.Database;
 
-using Application.Extensions.Options;
+using Egma.Technical.Configurations;
 
 /// <summary>
 /// Configuration of the Api project for the EF Core tools, for the environment given by <c>ASPNETCORE_ENVIRONMENT</c>
@@ -36,6 +36,6 @@ internal static class DesignTimeConfiguration
             : throw new InvalidOperationException("Connection string 'Default' is not configured.");
 
     internal static AppOptions AppOptions(IConfiguration configuration)
-        => configuration.GetSection(Application.Extensions.Options.AppOptions.ConfigurationSectionKey).Get<AppOptions>()
+        => configuration.GetSection(Egma.Technical.Configurations.AppOptions.ConfigurationSectionKey).Get<AppOptions>()
            ?? new AppOptions { AppSchema = "dbo", MassTransitSchema = "massTransit" };
 }

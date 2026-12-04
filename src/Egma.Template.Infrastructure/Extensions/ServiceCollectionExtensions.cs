@@ -12,16 +12,16 @@ using Egma.Technical.Abstractions.Repositories;
 using Egma.Technical.Abstractions.Tenants.Interfaces;
 using Egma.Template.Application.Abstractions.Repositories;
 using Egma.Template.Application.Abstractions.Tenants.Interfaces;
-using Application.Extensions.Options;
+using Egma.Template.Application.Features.Outbox;
 using Egma.Technical.Configurations;
 using Egma.Technical.Correlation;
 using Egma.Technical.Database.Interceptors;
+using Egma.Technical.Messaging;
 using Database;
-using Database.Interceptors;
+using Database.Configurations.MassTransits;
 using ExternalServices.ItemCatalog;
 using Egma.Technical.Health;
 using Jobs;
-using Messaging;
 using Messaging.Consumers;
 using Repositories;
 using Tenants;
@@ -38,7 +38,7 @@ public static class ServiceCollectionExtensions
         builder.Services.AddMessaging(configuration);
         builder.Services.AddExternalServices(configuration);
         builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
-        builder.Services.AddHealthCheckService();
+        builder.Services.AddHealthCheckService(configuration);
         builder.Services.AddPersistence(configuration);
         builder.Services.AddScoped<IItemRepository, ItemRepository>();
         builder.Services.AddScoped<PurgeDeletedItemsJob>();
@@ -47,7 +47,6 @@ public static class ServiceCollectionExtensions
         builder.Services.AddScoped<ITenantManagementService, TenantManagementService>();
     }
 
-    /// <summary>Applies pending migrations (business data and MassTransit) — only in authorized environments.</summary>
     public static void ApplyMigrations(this IServiceProvider services, bool isAuthorizedEnvironmentForDatabaseMigration)
     {
         if (!isAuthorizedEnvironmentForDatabaseMigration)
@@ -72,7 +71,6 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        // Before MassTransit: no message may be delivered while the outbox archive is not guaranteed.
         services.AddHostedService<OutboxArchiveGuard>();
         services.AddMassTransit(configurator =>
         {
@@ -90,6 +88,7 @@ public static class ServiceCollectionExtensions
                 endpoint.UseMessageRetry(retry => retry.Intervals(100, 500, 1_000));
                 endpoint.UseEntityFrameworkOutbox<MassTransitDbContext>(context);
             });
+            configurator.ConfigureRabbitMqHealthCheck();
 
             configurator.UsingRabbitMq((context, bus) =>
             {
@@ -100,18 +99,17 @@ public static class ServiceCollectionExtensions
                     host.Password(rabbitMq.Password);
                 });
                 bus.UseCorrelationFilters(context);
+                if (configuration.GetValue<bool>("Messaging:ForceGcAfterConsume"))
+                    bus.UseConsumeFilter(typeof(ConsumerMemoryCleanupFilter<>), context);
                 bus.ConfigureEndpoints(context);
             });
         });
         services.AddScoped<IIntegrationEventPublisher, MassTransitIntegrationEventPublisher>();
+        services.AddScoped<IOutboxArchiveStore, MassTransitOutboxArchiveStore>();
         services.AddSingleton<IOutboxReplayMessageRegistry, OutboxReplayMessageRegistry>();
         services.AddScoped<OutboxReplayService>();
     }
 
-    /// <summary>
-    /// External dependencies: fake implementations when <c>UseFake = true</c>, real HTTP clients otherwise.
-    /// <c>UseFake</c> must be set explicitly in every environment.
-    /// </summary>
     private static void AddExternalServices(this IServiceCollection services, IConfiguration configuration)
     {
         var useFake = configuration.GetValue<bool?>("UseFake")
@@ -132,31 +130,42 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IItemCatalogService, ItemCatalogService>();
     }
 
-    private static void AddHealthCheckService(this IServiceCollection services)
-        => services.AddHealthChecks()
+    private static void AddHealthCheckService(this IServiceCollection services, IConfiguration configuration)
+    {
+        var healthChecks = services.AddHealthChecks()
             .AddCheck<ReadinessCheck>("Readiness", HealthStatus.Degraded)
-            .AddDbContextCheck<AppDbContext>("database", HealthStatus.Unhealthy)
             .AddCheck<OutboxArchiveHealthCheck>("outbox-archive", HealthStatus.Unhealthy);
+
+        if (configuration.GetValue<bool?>("HealthChecks:Database:Enabled") ?? true)
+            healthChecks.AddDatabaseHealthCheck<AppDbContext>("database");
+
+        if (configuration.GetValue<bool?>("HealthChecks:Redis:Enabled") ?? false)
+        {
+            var redisConnectionString = configuration.GetConnectionString("Redis");
+            if (string.IsNullOrWhiteSpace(redisConnectionString))
+                throw new InvalidOperationException(
+                    "Configuration 'ConnectionStrings:Redis' is required when 'HealthChecks:Redis:Enabled' is true.");
+
+            services.AddRedisHealthCheck(redisConnectionString);
+        }
+    }
 
     private static void AddPersistence(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString(ConnectionStringName);
         ArgumentException.ThrowIfNullOrEmpty(connectionString);
 
-        services.AddSingleton<AuditableDataInterceptor>();
+        services.AddScoped<PersistenceSaveChangesInterceptor>();
+        services.AddScoped<IOutboxArchiveMonitor, MassTransitOutboxArchiveMonitor>();
         services.AddSingleton<DatabaseCommandPerformanceInterceptor>();
-        services.AddScoped<DomainEventPublisherInterceptor>();
-        // One connection per scope, shared by both contexts: business data and outbox are saved in one transaction.
         services.AddScoped(_ => new Microsoft.Data.SqlClient.SqlConnection(connectionString));
 
         services.AddDbContext<AppDbContext>((provider, options) => options
             .UseSqlServer(provider.GetRequiredService<Microsoft.Data.SqlClient.SqlConnection>(),
                 sqlServer => sqlServer.EnableRetryOnFailure(maxRetryCount: 10, maxRetryDelay: TimeSpan.FromSeconds(30), errorNumbersToAdd: null))
-            // Order matters: audit fields are set before domain events are dispatched.
             .AddInterceptors(
-                provider.GetRequiredService<AuditableDataInterceptor>(),
-                provider.GetRequiredService<DatabaseCommandPerformanceInterceptor>(),
-                provider.GetRequiredService<DomainEventPublisherInterceptor>()));
+                provider.GetRequiredService<PersistenceSaveChangesInterceptor>(),
+                provider.GetRequiredService<DatabaseCommandPerformanceInterceptor>()));
 
         services.AddDbContext<MassTransitDbContext>((provider, options) => options
             .UseSqlServer(provider.GetRequiredService<Microsoft.Data.SqlClient.SqlConnection>(), sqlServer =>

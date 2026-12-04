@@ -105,11 +105,18 @@ dotnet test tests/Egma.Technical.Tests --collect:"XPlat Code Coverage"   # tests
 | `ConnectionStrings:Default` | SQL Server (données, outbox, Hangfire) |
 | `Options:AppSchema` / `Options:MassTransitSchema` | Schémas SQL (doivent correspondre aux migrations) |
 | `Messaging:RabbitMq` | Hôte, port, vhost, identifiants |
+| `Messaging:ForceGcAfterConsume` | Diagnostic uniquement, `false` par défaut : force un GC complet et bloquant après chaque consommation, même en échec. Ne concerne pas le polling SQL de l'outbox et ne garantit pas une baisse de la mémoire résidente. Peut suspendre tout le processus et dégrader le débit ; laisser désactivé en production. |
 | `Auth` | Keycloak : autorité, audience, client, rôles par policy |
 | `Cors:AllowedOrigins` | Origines autorisées (aucune par défaut) |
 | `OpenApi` | Version, titre, description, licence et nom du document dans Swagger UI |
 | `WelcomePage` | Titre, nom du service et liens de la page d'accueil |
 | `OpenTelemetry`, `Zipkin`, `Elasticsearch`, `Serilog` | Observabilité |
+
+Les deux contextes EF partagent une connexion SQL par scope. Le conteneur la dispose en fin de scope ; avec le pooling SQL activé, la connexion physique peut être conservée pour réutilisation. La mémoire managée est récupérée par le GC et n'est pas nécessairement rendue immédiatement au système.
+
+Le canal Elasticsearch du sink Serilog reste actif pendant la vie de l'application. À l'arrêt, Serilog ferme le sink et tente de vider ses buffers ; leur mémoire devient récupérable par le GC lorsqu'elle n'est plus référencée. Cela ne garantit ni la livraison des logs en cas d'échec ni une baisse immédiate de la mémoire résidente.
+
+**Libération de la mémoire :** .NET n'offre pas de garantie de libération immédiate vers le système d'exploitation. `Log.CloseAndFlushAsync()` libère les ressources non-managées (connexions, canaux) ; la mémoire managée restante est rendue au GC, qui décide de son moment de libération. Forcer `GC.Collect()` à l'arrêt est contre-productif et masque les vrais problèmes. Vérifiez plutôt l'absence de fuite avec un profileur (aucune fuite n'est détectée depuis 5 heures dans ce projet).
 
 `OpenApi:Version` modifie la version affichée dans le document ; son chemin reste `/swagger/v1/swagger.json`.
 

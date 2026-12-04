@@ -4,6 +4,7 @@ using Infrastructure.Extensions;
 using Egma.Technical.Extensions;
 using Egma.Technical.Jobs;
 using Egma.Technical.Http;
+using Egma.Technical.Health;
 using Extensions;
 using Features;
 using Application.Extensions;
@@ -25,6 +26,7 @@ internal static class DependencyInjection
         builder.AddInfrastructure(builder.Configuration);
         builder.AddBackgroundJobs();
         builder.AddBackgroundJobDashboardAuthentication();
+        builder.AddHealthCheckBrowserAuthentication();
         builder.AddEndpoints(presentationAssembly);
     }
 

@@ -1,6 +1,5 @@
 namespace Egma.Technical.Abstractions.Messaging.Commands;
 
-/// <summary>Per-scope state of the command being executed by <c>TransactionBehavior</c>.</summary>
 public sealed class CommandExecutionContext : IPostCommitResponse
 {
     private Func<IErrorOr>? postCommitFactory;

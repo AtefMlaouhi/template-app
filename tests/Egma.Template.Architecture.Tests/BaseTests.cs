@@ -6,6 +6,7 @@ using Application.Marker;
 using Domain.Marker;
 using Infrastructure.Marker;
 using Api.Marker;
+using Egma.Technical.Messaging;
 
 public abstract class BaseTests
 {
@@ -13,4 +14,5 @@ public abstract class BaseTests
     public static Assembly DomainAssembly => typeof(IAssemblyMarkerDomain).Assembly;
     public static Assembly InfrastructureAssembly => typeof(IAssemblyMarkerInfrastructure).Assembly;
     public static Assembly PresentationAssembly => typeof(IAssemblyMarkerPresentation).Assembly;
+    public static Assembly TechnicalAssembly => typeof(OutboxReplayService).Assembly;
 }

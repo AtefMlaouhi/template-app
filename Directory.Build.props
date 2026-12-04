@@ -17,4 +17,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="DotNetSdkVersion" Value="$(NETCoreSdkVersion)" />
+  </ItemGroup>
 </Project>

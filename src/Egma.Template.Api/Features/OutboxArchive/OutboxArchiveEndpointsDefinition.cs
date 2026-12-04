@@ -3,8 +3,8 @@ namespace Egma.Template.Api.Features.OutboxArchive;
 using Egma.Template.Api.Common;
 using Egma.Template.Api.Features;
 using Egma.Technical.Authorizations;
+using Egma.Technical.Messaging;
 using Egma.Template.Infrastructure.Database;
-using Egma.Template.Infrastructure.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 public sealed class OutboxArchiveEndpointsDefinition : IV1Endpoint

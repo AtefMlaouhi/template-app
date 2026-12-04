@@ -1,6 +1,6 @@
 namespace Egma.Template.Infrastructure.Database.Configurations.MassTransits;
 
-using Egma.Template.Infrastructure.Messaging;
+using Egma.Technical.Messaging;
 
 [ExcludeFromCodeCoverage]
 [MassTransitDbConfiguration]

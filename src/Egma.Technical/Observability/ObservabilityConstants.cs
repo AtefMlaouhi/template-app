@@ -33,7 +33,9 @@ public static class ObservabilityConstants
     internal const string DB_NAME = "db.name";
 
     // Filter paths
-    public const string HEALTH_READY_PATH = "/q/health/ready";
+    public const string HEALTH_PATH = "/q/health";
+    public const string HEALTH_READY_PATH = HEALTH_PATH + "/ready";
+    public const string HEALTH_DETAILS_PATH = "/q/healthy";
     internal const string METRICS_PATH = "/q/metrics";
     internal const string SWAGGER_PATH = "/swagger";
 }

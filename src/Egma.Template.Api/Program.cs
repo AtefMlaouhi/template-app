@@ -31,4 +31,5 @@ catch (Exception e) when (e is not HostAbortedException)
 finally
 {
     await Log.CloseAndFlushAsync();
+    Log.Information("Host shutdown complete");
 }
