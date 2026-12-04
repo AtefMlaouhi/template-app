@@ -11,6 +11,7 @@ public class DatabaseHealthCheckTests
     [Theory]
     [InlineData(1, HealthStatus.Healthy)]
     [InlineData(0, HealthStatus.Unhealthy)]
+    [InlineData(2, HealthStatus.Unhealthy)]
     public async Task CheckHealthAsync_ExecutesProbeAndClosesConnection(int result, HealthStatus expected)
     {
         var command = Substitute.For<DbCommand>();
