@@ -1,6 +1,7 @@
 using Hangfire;
 using Hangfire.SqlServer;
 using Egma.Technical.Correlation;
+using Egma.Technical.Jobs.MemoryManagement;
 
 namespace Egma.Technical.Jobs;
 
@@ -29,5 +30,8 @@ public static class HangfireExtensions
             }));
 
         builder.Services.AddHangfireServer();
+        
+        // Add memory management service
+        builder.Services.AddSingleton<IMemoryManagementService, MemoryManagementService>();
     }
 }
