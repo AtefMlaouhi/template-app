@@ -1,6 +1,3 @@
-using FluentValidation;
-using Microsoft.Extensions.DependencyInjection;
-
 namespace Egma.Technical.Extensions;
 
 public static class AssemblyValidationServiceCollectionExtensions

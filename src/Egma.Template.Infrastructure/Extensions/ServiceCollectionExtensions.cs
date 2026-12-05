@@ -3,24 +3,24 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Refit;
-
 namespace Egma.Template.Infrastructure.Extensions;
 
-using Egma.Technical.Abstractions.ExternalServices;
-using Egma.Technical.Abstractions.Messaging.Publisher;
-using Egma.Technical.Abstractions.Repositories;
-using Egma.Technical.Abstractions.Tenants.Interfaces;
-using Egma.Template.Application.Abstractions.Repositories;
-using Egma.Template.Application.Abstractions.Tenants.Interfaces;
-using Egma.Template.Application.Features.Outbox;
-using Egma.Technical.Configurations;
-using Egma.Technical.Correlation;
-using Egma.Technical.Database.Interceptors;
-using Egma.Technical.Messaging;
+using Technical.Abstractions.ExternalServices;
+using Technical.Abstractions.Messaging.Publisher;
+using Technical.Abstractions.Repositories;
+using Technical.Abstractions.Tenants.Interfaces;
+using Template.Application.Abstractions.Repositories;
+using Template.Application.Abstractions.Tenants.Interfaces;
+using Template.Application.Features.Outbox;
+using Technical.Configurations;
+using Technical.Correlation;
+using Technical.Database.Interceptors;
+using Technical.Messaging;
+using Technical.Redis;
 using Database;
 using Database.Configurations.MassTransits;
 using ExternalServices.ItemCatalog;
-using Egma.Technical.Health;
+using Technical.Health;
 using Jobs;
 using Messaging.Consumers;
 using Repositories;
@@ -38,6 +38,7 @@ public static class ServiceCollectionExtensions
         builder.Services.AddMessaging(configuration);
         builder.Services.AddExternalServices(configuration);
         builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+        builder.Services.AddRedis(configuration);
         builder.Services.AddHealthCheckService(configuration);
         builder.Services.AddPersistence(configuration);
         builder.Services.AddScoped<IItemRepository, ItemRepository>();
@@ -139,15 +140,8 @@ public static class ServiceCollectionExtensions
         if (configuration.GetValue<bool?>("HealthChecks:Database:Enabled") ?? true)
             healthChecks.AddDatabaseHealthCheck<AppDbContext>("database");
 
-        if (configuration.GetValue<bool?>("HealthChecks:Redis:Enabled") ?? false)
-        {
-            var redisConnectionString = configuration.GetConnectionString("Redis");
-            if (string.IsNullOrWhiteSpace(redisConnectionString))
-                throw new InvalidOperationException(
-                    "Configuration 'ConnectionStrings:Redis' is required when 'HealthChecks:Redis:Enabled' is true.");
-
-            services.AddRedisHealthCheck(redisConnectionString);
-        }
+        // Note: Redis health check is already registered by AddRedis() in AddInfrastructure
+        // No need to register it again here
     }
 
     private static void AddPersistence(this IServiceCollection services, IConfiguration configuration)

@@ -63,11 +63,20 @@ public static class RedisServiceCollectionExtensions
 
         services.AddSingleton(options);
         services.AddSingleton<IConnectionMultiplexer>(_ =>
-            ConnectionMultiplexer.Connect(options.ConnectionString));
+        {
+            // Add abortConnect=false to allow automatic reconnection if Redis is temporarily unavailable
+            var connectionString = options.ConnectionString;
+            if (!connectionString.Contains("abortConnect"))
+            {
+                connectionString += ",abortConnect=false";
+            }
+            
+            return ConnectionMultiplexer.Connect(connectionString);
+        });
         services.AddSingleton<IRedisService, RedisService>();
 
-        // Register health check
-        var healthChecksBuilder = services
+        // Register health check only if Redis is enabled
+        services
             .AddHealthChecks()
             .AddCheck<RedisHealthCheck>(options.HealthCheckName, HealthStatus.Unhealthy);
 
