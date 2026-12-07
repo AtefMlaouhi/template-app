@@ -17,6 +17,8 @@ public class SqlConnectionLifetimeTests
         var builder = WebApplication.CreateBuilder();
         builder.Configuration["UseFake"] = "true";
         builder.Configuration["ConnectionStrings:Default"] = "Server=localhost;Database=egma;";
+        builder.Configuration["Redis:ConnectionString"] = "localhost:6379,abortConnect=false";
+        builder.Configuration["Redis:Enabled"] = "false";
         builder.AddInfrastructure(builder.Configuration);
         builder.Services.AddSingleton(Substitute.For<IPublisher>());
 

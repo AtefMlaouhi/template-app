@@ -1,6 +1,7 @@
 using MassTransit;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Refit;
 namespace Egma.Template.Infrastructure.Extensions;
@@ -16,6 +17,8 @@ using Technical.Configurations;
 using Technical.Correlation;
 using Technical.Database.Interceptors;
 using Technical.Messaging;
+using Technical.Messaging.External;
+using Technical.Messaging.Notifications;
 using Technical.Redis;
 using Database;
 using Database.Configurations.MassTransits;
@@ -26,7 +29,6 @@ using Messaging.Consumers;
 using Repositories;
 using Tenants;
 
-[ExcludeFromCodeCoverage]
 public static class ServiceCollectionExtensions
 {
     private const string ConnectionStringName = "Default";
@@ -38,7 +40,10 @@ public static class ServiceCollectionExtensions
         builder.Services.AddMessaging(configuration);
         builder.Services.AddExternalServices(configuration);
         builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
-        builder.Services.AddRedis(configuration);
+        
+        if (configuration.GetSection("Redis").Exists())
+            builder.Services.AddRedis(configuration);
+        
         builder.Services.AddHealthCheckService(configuration);
         builder.Services.AddPersistence(configuration);
         builder.Services.AddScoped<IItemRepository, ItemRepository>();
@@ -72,7 +77,26 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<AzureServiceBusOptions>()
+            .Bind(configuration.GetSection(AzureServiceBusOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         services.AddHostedService<OutboxArchiveGuard>();
+        services.AddHostedService<NotificationStartupDemoService>();
+        
+        // Register Azure Service Bus notification sender
+        services.AddScoped(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<AzureServiceBusOptions>>().Value;
+            var logger = provider.GetRequiredService<ILogger<AzureServiceBusNotificationSender>>();
+            return new AzureServiceBusNotificationSender(
+                options.ConnectionString,
+                options.QueueName,
+                logger);
+        });
+        services.AddScoped<IExternalNotificationSender>(provider => provider.GetRequiredService<AzureServiceBusNotificationSender>());
+        
         services.AddMassTransit(configurator =>
         {
             configurator.AddEntityFrameworkOutbox<MassTransitDbContext>(outbox =>
@@ -82,15 +106,16 @@ public static class ServiceCollectionExtensions
             });
 
             configurator.AddConsumer<ItemCreatedConsumer>();
+            configurator.AddConsumer<ExternalNotificationRoutingConsumer>();
 
-            // Every consumer endpoint: limited retries, then inbox/outbox so that a redelivered message is processed once.
             configurator.AddConfigureEndpointsCallback((context, _, endpoint) =>
             {
                 endpoint.UseMessageRetry(retry => retry.Intervals(100, 500, 1_000));
                 endpoint.UseEntityFrameworkOutbox<MassTransitDbContext>(context);
             });
-            configurator.ConfigureRabbitMqHealthCheck();
 
+            configurator.ConfigureRabbitMqHealthCheck();
+            
             configurator.UsingRabbitMq((context, bus) =>
             {
                 var rabbitMq = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
@@ -109,6 +134,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOutboxArchiveStore, MassTransitOutboxArchiveStore>();
         services.AddSingleton<IOutboxReplayMessageRegistry, OutboxReplayMessageRegistry>();
         services.AddScoped<OutboxReplayService>();
+        services.AddNotificationPublishing();
     }
 
     private static void AddExternalServices(this IServiceCollection services, IConfiguration configuration)

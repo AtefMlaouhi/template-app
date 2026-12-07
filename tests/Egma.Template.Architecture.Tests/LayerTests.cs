@@ -86,7 +86,8 @@ public class LayerTests : BaseTests
         string[] outboxBackedPublishers =
         [
             "Egma.Technical.Messaging.MassTransitIntegrationEventPublisher",
-            "Egma.Technical.Messaging.OutboxReplayService"
+            "Egma.Technical.Messaging.OutboxReplayService",
+            "Egma.Technical.Messaging.Notifications.NotificationPublisher"
         ];
 
         var publishers = Types.InAssemblies([ApplicationAssembly, InfrastructureAssembly, PresentationAssembly, TechnicalAssembly])

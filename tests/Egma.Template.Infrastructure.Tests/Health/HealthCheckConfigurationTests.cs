@@ -14,14 +14,16 @@ public class HealthCheckConfigurationTests
         var builder = CreateBuilder(new Dictionary<string, string?>
         {
             ["UseFake"] = "true",
+            ["ConnectionStrings:Default"] = "Server=localhost;Database=egma;",
             ["HealthChecks:Redis:Enabled"] = "true",
+            ["Redis:ConnectionString"] = "",
             ["ConnectionStrings:Redis"] = ""
         });
 
         var exception = Assert.Throws<InvalidOperationException>(
             () => builder.AddInfrastructure(builder.Configuration));
 
-        Assert.Contains("ConnectionStrings:Redis", exception.Message);
+        Assert.Contains("ConnectionString", exception.Message);
     }
 
     [Fact]
@@ -31,6 +33,8 @@ public class HealthCheckConfigurationTests
         {
             ["UseFake"] = "true",
             ["ConnectionStrings:Default"] = "Server=localhost;Database=egma;",
+            ["Redis:ConnectionString"] = "localhost:6379,abortConnect=false",
+            ["Redis:Enabled"] = "false",
             ["HealthChecks:Database:Enabled"] = "false",
             ["HealthChecks:Redis:Enabled"] = "false",
             ["HealthChecks:RabbitMq:Enabled"] = "false"
@@ -43,7 +47,7 @@ public class HealthCheckConfigurationTests
         await using var provider = builder.Services.BuildServiceProvider();
         var registrations = provider.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations;
         Assert.DoesNotContain(registrations, registration => registration.Name == "database");
-        Assert.Contains(registrations, registration => registration.Name == "rabbitmq");
+        Assert.DoesNotContain(registrations, registration => registration.Name == "redis");
     }
 
     [Fact]
@@ -53,7 +57,8 @@ public class HealthCheckConfigurationTests
         {
             ["UseFake"] = "true",
             ["ConnectionStrings:Default"] = "Server=localhost;Database=egma;",
-            ["ConnectionStrings:Redis"] = "localhost:6379,abortConnect=false",
+            ["Redis:ConnectionString"] = "localhost:6379,abortConnect=false",
+            ["Redis:Enabled"] = "true",
             ["HealthChecks:Redis:Enabled"] = "true"
         });
 

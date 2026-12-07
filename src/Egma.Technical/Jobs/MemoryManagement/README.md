@@ -1,54 +1,54 @@
 # Memory Management Module
 
-Ce répertoire contient le service de gestion et d'analyse de la mémoire pour l'application.
+This directory contains the memory management and analysis service for the application.
 
 ## Structure
 
 ```
 MemoryManagement/
-├── IMemoryManagementService.cs      # Interface du service
-├── MemoryManagementService.cs       # Implémentation du service
-├── MemoryStatistics.cs              # Modèle de données
-├── PInvoke.cs                       # Interopabilité P/Invoke (Windows)
-└── MemoryManagementExports.cs       # Export barrel (documentation)
+├── IMemoryManagementService.cs      # Service interface
+├── MemoryManagementService.cs       # Service implementation
+├── MemoryStatistics.cs              # Data model
+├── PInvoke.cs                       # Windows P/Invoke interoperability
+└── MemoryManagementExports.cs       # Barrel export (documentation)
 ```
 
-## Composants
+## Components
 
 ### IMemoryManagementService
-Interface définissant les opérations de gestion de mémoire:
-- `AnalyzeAndCleanMemoryAsync(CancellationToken)` - Analyse et nettoie la mémoire
-- `GetMemoryStatistics()` - Récupère les statistiques actuelles
+Interface defining memory management operations:
+- `AnalyzeAndCleanMemoryAsync(CancellationToken)` - Analyzes and cleans memory
+- `GetMemoryStatistics()` - Retrieves current statistics
 
 ### MemoryManagementService
-Implémentation complète du service:
-- Gestion du garbage collection agressif
-- Trimming du working set (Windows)
-- Suivi des métriques de mémoire
-- Logging détaillé avec indicateurs emoji
+Complete service implementation:
+- Aggressive garbage collection management
+- Working set trimming (Windows)
+- Memory metrics tracking
+- Detailed logging with emoji indicators
 
 ### MemoryStatistics
-Modèle de données contenant:
-- WorkingSet (mémoire physique utilisée)
-- PrivateMemory (mémoire non partagée)
-- ManagedMemory (tas CLR)
-- Métriques d'analyse et de durée
+Data model containing:
+- WorkingSet (physical memory used)
+- PrivateMemory (non-shared memory)
+- ManagedMemory (CLR heap)
+- Analysis metrics and duration
 
 ### PInvoke
-Classe d'interopabilité pour les appels Windows:
-- `SetProcessWorkingSetSize()` - Libère le working set non utilisé
+Interoperability class for Windows calls:
+- `SetProcessWorkingSetSize()` - Frees unused working set
 
-## Utilisation
+## Usage
 
-### Enregistrement (Dependency Injection)
+### Registration (Dependency Injection)
 ```csharp
 using Egma.Technical.Jobs.MemoryManagement;
 
-// Dans HangfireExtensions.cs
+// In HangfireExtensions.cs
 builder.Services.AddSingleton<IMemoryManagementService, MemoryManagementService>();
 ```
 
-### Utilisation
+### Usage
 ```csharp
 using Egma.Technical.Jobs.MemoryManagement;
 
@@ -63,47 +63,47 @@ public class MyClass
     
     public async Task CleanMemoryAsync()
     {
-        // Analyser et nettoyer la mémoire
+        // Analyze and clean memory
         await _memoryService.AnalyzeAndCleanMemoryAsync(CancellationToken.None);
         
-        // Récupérer les statistiques
+        // Get statistics
         var stats = _memoryService.GetMemoryStatistics();
-        Console.WriteLine($"Mémoire libérée: {stats.BytesFreed / 1024 / 1024}MB");
+        Console.WriteLine($"Memory freed: {stats.BytesFreed / 1024 / 1024}MB");
     }
 }
 ```
 
 ## Logging
 
-Le service utilise des logs détaillés avec indicateurs emoji:
-- 🔍 Analyse initiée
-- ✅ Analyse complétée
-- 📊 Statistiques finales
-- ⚠️ Avertissements (mémoire élevée)
-- ❌ Erreurs
-- ⏸️ Annulation
+The service uses detailed logging with emoji indicators:
+- 🔍 Analysis initiated
+- ✅ Analysis completed
+- 📊 Final statistics
+- ⚠️ Warnings (high memory)
+- ❌ Errors
+- ⏸️ Cancellation
 
 ## Tests
 
-Les tests sont situés dans:
+Tests are located in:
 - `tests/Egma.Technical.Tests/Jobs/MemoryManagementServiceTests.cs`
 - `tests/Egma.Technical.Tests/Jobs/MemoryCleanupJobTests.cs`
 
-Exécuter les tests:
+Run tests:
 ```bash
 dotnet test tests/Egma.Technical.Tests/ --filter "Memory"
 ```
 
 ## Performance
 
-- **Exécution:** 50-500ms par cycle
-- **Mémoire overhead:** <5MB
-- **Impact CPU:** Minimal (toutes les 10 minutes)
-- **I/O:** Stockage Hangfire uniquement
+- **Execution:** 50-500ms per cycle
+- **Memory overhead:** <5MB
+- **CPU impact:** Minimal (every 10 minutes)
+- **I/O:** Hangfire storage only
 
-## Plateformes Supportées
+## Supported Platforms
 
-- ✅ Windows (avec P/Invoke)
+- ✅ Windows (with P/Invoke)
 - ✅ Linux (graceful fallback)
 - ✅ macOS (graceful fallback)
 

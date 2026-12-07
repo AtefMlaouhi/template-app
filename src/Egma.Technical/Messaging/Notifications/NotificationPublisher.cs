@@ -1,71 +1,65 @@
+using System.Diagnostics;
 using MassTransit;
 
 namespace Egma.Technical.Messaging.Notifications;
 
 /// <summary>
 /// Implementation of the notification publishing service.
-/// Routes notifications based on their destination (internal, external, or both).
+/// Publishes all notifications through MassTransit which handles routing based on destination.
+/// Internal notifications go through RabbitMQ, external through Azure Service Bus via dedicated consumer.
+/// All notifications pass through the outbox pattern for reliability.
 /// </summary>
-public sealed class NotificationPublisher : INotificationPublisher
+public sealed class NotificationPublisher(IPublishEndpoint publishEndpoint) : INotificationPublisher
 {
-    private readonly IPublishEndpoint _publishEndpoint;
-    private readonly IPublishEndpoint _externalPublishEndpoint;
-
-    public NotificationPublisher(
-        IPublishEndpoint publishEndpoint,
-        IPublishEndpoint externalPublishEndpoint)
-    {
-        _publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
-        _externalPublishEndpoint = externalPublishEndpoint ?? throw new ArgumentNullException(nameof(externalPublishEndpoint));
-    }
+    private readonly IPublishEndpoint _publishEndpoint = publishEndpoint ?? throw new ArgumentNullException(nameof(publishEndpoint));
 
     public async Task PublishAsync<TNotification>(TNotification notification, CancellationToken cancellationToken)
         where TNotification : class, INotification
     {
         ArgumentNullException.ThrowIfNull(notification);
-
-        var tasks = new List<Task>();
-
-        // Publish to RabbitMQ if destination is Internal or Both
-        if (notification.Destination is NotificationDestination.Internal or NotificationDestination.Both)
+        
+        var notificationType = typeof(TNotification).Name;
+        var destination = notification.Destination;
+        
+        using var activity = NotificationActivitySource.Instance.StartActivity($"publish {notificationType}", ActivityKind.Producer);
+        if (activity != null)
         {
-            tasks.Add(_publishEndpoint.Publish(notification, cancellationToken));
+            activity.SetTag(Observability.MessagingTelemetryTags.MESSAGING_SYSTEM, Observability.MessagingTelemetryTags.MESSAGING_RABBITMQ_SYSTEM);
+            activity.SetTag(Observability.MessagingTelemetryTags.NOTIFICATION_DESTINATION, destination.ToString());
+            activity.SetTag(Observability.MessagingTelemetryTags.MESSAGING_MESSAGE_TYPE, notificationType);
+            activity.SetTag(Observability.MessagingTelemetryTags.MESSAGING_OPERATION, Observability.MessagingTelemetryTags.NOTIFICATION_OPERATION_PUBLISH);
+            activity.SetTag(Observability.MessagingTelemetryTags.SERVER_ADDRESS, "localhost");
+            activity.SetTag(Observability.MessagingTelemetryTags.SERVER_PORT, 5672);
+            activity.SetTag(Observability.MessagingTelemetryTags.MESSAGING_RABBITMQ_EXCHANGE, $"E_{notificationType}");
         }
-
-        // Publish to Azure Service Bus if destination is External or Both
-        if (notification.Destination is NotificationDestination.External or NotificationDestination.Both)
-        {
-            tasks.Add(_externalPublishEndpoint.Publish(notification, cancellationToken));
-        }
-
-        await Task.WhenAll(tasks);
+        
+        await _publishEndpoint.Publish(notification, cancellationToken);
     }
 
     public async Task PublishFireAndForgetAsync<TNotification>(TNotification notification, CancellationToken cancellationToken)
         where TNotification : class, INotification
     {
         ArgumentNullException.ThrowIfNull(notification);
-
-        var tasks = new List<Task>();
-
-        // Publish to RabbitMQ if destination is Internal or Both (fire and forget)
-        if (notification.Destination is NotificationDestination.Internal or NotificationDestination.Both)
+        
+        var notificationType = typeof(TNotification).Name;
+        var destination = notification.Destination;
+        
+        using var activity = NotificationActivitySource.Instance.StartActivity($"publish {notificationType}", ActivityKind.Producer);
+        if (activity != null)
         {
-            tasks.Add(_publishEndpoint.Publish(notification, cancellationToken)
-                .ContinueWith(_ => { }, TaskScheduler.Default));
+            activity.SetTag(Observability.MessagingTelemetryTags.MESSAGING_SYSTEM, Observability.MessagingTelemetryTags.MESSAGING_RABBITMQ_SYSTEM);
+            activity.SetTag(Observability.MessagingTelemetryTags.NOTIFICATION_DESTINATION, destination.ToString());
+            activity.SetTag(Observability.MessagingTelemetryTags.MESSAGING_MESSAGE_TYPE, notificationType);
+            activity.SetTag(Observability.MessagingTelemetryTags.MESSAGING_OPERATION, Observability.MessagingTelemetryTags.NOTIFICATION_OPERATION_PUBLISH);
+            activity.SetTag(Observability.MessagingTelemetryTags.SERVER_ADDRESS, "localhost");
+            activity.SetTag(Observability.MessagingTelemetryTags.SERVER_PORT, 5672);
+            activity.SetTag(Observability.MessagingTelemetryTags.MESSAGING_RABBITMQ_EXCHANGE, $"E_{notificationType}");
         }
-
-        // Publish to Azure Service Bus if destination is External or Both (fire and forget)
-        if (notification.Destination is NotificationDestination.External or NotificationDestination.Both)
-        {
-            tasks.Add(_externalPublishEndpoint.Publish(notification, cancellationToken)
-                .ContinueWith(_ => { }, TaskScheduler.Default));
-        }
-
-        // Wait a bit for tasks to start
-        if (tasks.Count > 0)
-        {
-            await Task.Delay(10, cancellationToken);
-        }
+        
+        _ = _publishEndpoint.Publish(notification, cancellationToken)
+            .ContinueWith(_ => { }, TaskScheduler.Default);
+        
+        await Task.Delay(10, cancellationToken);
     }
 }
+

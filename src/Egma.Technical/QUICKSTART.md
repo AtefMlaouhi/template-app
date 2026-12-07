@@ -1,15 +1,15 @@
 # 🎯 Quick Start Guide - Egma.Technical
 
-Bienvenue! Voici comment démarrer rapidement avec **Egma.Technical**.
+Welcome! Here's how to quickly get started with **Egma.Technical**.
 
-## ⚡ 5 Minutes pour Commencer
+## ⚡ 5 Minutes to Get Started
 
 ### 1️⃣ Installation
 ```bash
 dotnet add package Egma.Technical
 ```
 
-### 2️⃣ Configuration Program.cs
+### 2️⃣ Configure Program.cs
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddEgmaTechnical(builder.Configuration);
@@ -18,7 +18,7 @@ app.UseEgmaTechnical();
 app.Run();
 ```
 
-### 3️⃣ Configuration appsettings.json
+### 3️⃣ Configure appsettings.json
 ```json
 {
   "Redis": {
@@ -32,7 +32,7 @@ app.Run();
 }
 ```
 
-### 4️⃣ Utiliser un Service
+### 4️⃣ Use a Service
 ```csharp
 public class UserService
 {
@@ -40,133 +40,133 @@ public class UserService
 }
 ```
 
-### 5️⃣ Exécuter les Tests
+### 5️⃣ Run Tests
 ```bash
 dotnet test
 ```
 
-## 📚 Documentation Complète
+## 📚 Complete Documentation
 
-| Besoin | Lien |
+| Need | Link |
 |---|---|
-| **Vue d'ensemble** | [README.md](./README.md) |
-| **Guide complet** | [Documentation/INDEX.md](./Documentation/INDEX.md) |
-| **Authentification** | [Documentation/Authorization.md](./Documentation/Authorization.md) |
+| **Overview** | [README.md](./README.md) |
+| **Full guide** | [Documentation/INDEX.md](./Documentation/INDEX.md) |
+| **Authentication** | [Documentation/Authorization.md](./Documentation/Authorization.md) |
 | **Health Checks** | [Documentation/HealthChecks.md](./Documentation/HealthChecks.md) |
 | **Redis Cache** | [Documentation/Redis.md](./Documentation/Redis.md) |
-| **Base de données** | [Documentation/Database.md](./Documentation/Database.md) |
-| **Messagerie** | [Documentation/Messaging.md](./Documentation/Messaging.md) |
+| **Database** | [Documentation/Database.md](./Documentation/Database.md) |
+| **Messaging** | [Documentation/Messaging.md](./Documentation/Messaging.md) |
 | **Background Jobs** | [Documentation/BackgroundJobs.md](./Documentation/BackgroundJobs.md) |
 | **Logging & Tracing** | [Documentation/Observability.md](./Documentation/Observability.md) |
-| **Traçabilité** | [Documentation/Correlation.md](./Documentation/Correlation.md) |
-| **Gestion Erreurs** | [Documentation/ExceptionHandling.md](./Documentation/ExceptionHandling.md) |
+| **Traceability** | [Documentation/Correlation.md](./Documentation/Correlation.md) |
+| **Error Management** | [Documentation/ExceptionHandling.md](./Documentation/ExceptionHandling.md) |
 | **Tests** | [/docs/REDIS_HEALTH_CHECK_TESTS.md](../../docs/REDIS_HEALTH_CHECK_TESTS.md) |
 
-## 🔥 Cas d'Usage Rapides
+## 🔥 Quick Use Cases
 
-### Vérifier la Santé
+### Check Health
 ```bash
 curl http://localhost:5000/q/healthy
 ```
 
-### Mettre en Cache
+### Cache Data
 ```csharp
 await redisService.SetAsync("key", value, TimeSpan.FromHours(1));
 ```
 
-### Protéger une Endpoint
+### Protect an Endpoint
 ```csharp
 [Authorize(Policy = "AdminOnly")]
 public IActionResult Admin() { }
 ```
 
-### Publier un Événement
+### Publish an Event
 ```csharp
 await eventPublisher.PublishAsync(new MyEvent { });
 ```
 
-### Enqueuer une Tâche
+### Enqueue a Task
 ```csharp
 backgroundJobClient.Enqueue<MyJob>(x => x.ExecuteAsync(CancellationToken.None));
 ```
 
-## 🎓 Parcours d'Apprentissage
+## 🎓 Learning Path
 
-### Pour les Débutants
-1. Lire [README.md](./README.md)
-2. Configuration basique
-3. Health Checks simples
-4. Logging basique
+### For Beginners
+1. Read [README.md](./README.md)
+2. Basic configuration
+3. Simple health checks
+4. Basic logging
 
-**Durée**: 2-3 heures
+**Duration**: 2-3 hours
 
-### Pour les Intermédiaires
+### For Intermediate Users
 1. Authorization & Roles
 2. Redis caching
 3. Background jobs
 4. Exception handling
 
-**Durée**: 1 jour
+**Duration**: 1 day
 
-### Pour les Avancés
+### For Advanced Users
 1. Messaging & Saga
-2. Tracing distribué
+2. Distributed tracing
 3. Performance tuning
-4. Architecture microservices
+4. Microservices architecture
 
-**Durée**: 2-3 jours
+**Duration**: 2-3 days
 
-## ✅ Checklist de Configuration
+## ✅ Configuration Checklist
 
-- [ ] Dépendances NuGet installées
-- [ ] Program.cs configuré
-- [ ] appsettings.json créé
-- [ ] Redis en place (optionnel)
-- [ ] Database configurée
-- [ ] RabbitMQ en place (optionnel)
-- [ ] Tests exécutés avec succès
-- [ ] Health checks fonctionnels
+- [ ] NuGet dependencies installed
+- [ ] Program.cs configured
+- [ ] appsettings.json created
+- [ ] Redis in place (optional)
+- [ ] Database configured
+- [ ] RabbitMQ in place (optional)
+- [ ] Tests run successfully
+- [ ] Health checks functional
 
 ## 🐛 Troubleshooting
 
-**Q: Redis pas accessible?**
+**Q: Redis not accessible?**
 ```
-A: Vérifier:
-- Redis en cours d'exécution
-- Port correct (6379)
-- Connexion string formatée correctement
-```
-
-**Q: Tests qui échouent?**
-```
-A: Vérifier:
-- .NET SDK compatible
-- Dépendances à jour
-- Pas de conflits de ports
+A: Check:
+- Redis running
+- Correct port (6379)
+- Connection string formatted correctly
 ```
 
-**Q: Performance dégradée?**
+**Q: Tests failing?**
 ```
-A: Vérifier:
-- Health checks pas trop lents
-- Logging level approprié
-- Redis pas surchargé
+A: Check:
+- Compatible .NET SDK
+- Dependencies up to date
+- No port conflicts
+```
+
+**Q: Degraded performance?**
+```
+A: Check:
+- Health checks not too slow
+- Logging level appropriate
+- Redis not overloaded
 ```
 
 ## 📞 Support
 
 - **Issues**: GitHub Issues
 - **Discussions**: GitHub Discussions
-- **Docs**: [Documentation Complète](./Documentation/INDEX.md)
+- **Docs**: [Complete Documentation](./Documentation/INDEX.md)
 
-## 🚀 Prochaines Étapes
+## 🚀 Next Steps
 
-1. ✅ Lire cette page
-2. ✅ Lire [README.md](./README.md)
-3. ✅ Consulter [Documentation/INDEX.md](./Documentation/INDEX.md)
-4. ✅ Exécuter les tests
-5. ✅ Implémenter votre première feature
+1. ✅ Read this page
+2. ✅ Read [README.md](./README.md)
+3. ✅ Consult [Documentation/INDEX.md](./Documentation/INDEX.md)
+4. ✅ Run tests
+5. ✅ Implement your first feature
 
 ---
 
-**Besoin d'aide?** Consulter le [Documentation/INDEX.md](./Documentation/INDEX.md) pour une navigation complète.
+**Need help?** See [Documentation/INDEX.md](./Documentation/INDEX.md) for complete navigation.
