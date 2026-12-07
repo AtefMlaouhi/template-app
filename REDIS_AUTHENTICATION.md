@@ -1,12 +1,12 @@
 # 🔐 Redis Configuration with Authentication
 
-**Date**: 4 Décembre 2026  
-**Status**: ✅ CONFIGURÉ AVEC AUTHENTIFICATION  
+**Date**: December 4, 2026  
+**Status**: ✅ CONFIGURED WITH AUTHENTICATION  
 **Version**: 1.0
 
 ---
 
-## 📋 Configuration Redis
+## 📋 Redis Configuration
 
 ### Production (appsettings.json)
 
@@ -21,11 +21,11 @@
 }
 ```
 
-**Note**: En production, Redis.Enabled est false par défaut. Les identifiants ne sont pas stockés ici.
+**Note**: In production, Redis.Enabled is false by default. Credentials are not stored here.
 
 ---
 
-## 🔒 Développement Local (appsettings.Localhost.json)
+## 🔒 Local Development (appsettings.Localhost.json)
 
 ```json
 {
@@ -46,11 +46,11 @@
 }
 ```
 
-**Note**: La ConnectionString sans authentification. L'authentification est chargée depuis appsettings.Localhost.secrets.json
+**Note**: ConnectionString without authentication. Authentication is loaded from appsettings.Localhost.secrets.json
 
 ---
 
-## 🔑 Secrets Locaux (appsettings.Localhost.secrets.json)
+## 🔑 Local Secrets (appsettings.Localhost.secrets.json)
 
 ```json
 {
@@ -61,8 +61,8 @@
 ```
 
 **Important**: 
-- Ce fichier contient les identifiants
-- Il est **IGNORÉ PAR GIT** (.gitignore)
+- This file contains credentials
+- It is **GIT-IGNORED** (.gitignore)
 - Format: `redis://username:password@host:port/database`
 - Username: `admin`
 - Password: `admin`
@@ -72,60 +72,60 @@
 
 ---
 
-## 📂 Hiérarchie de Chargement de Configuration
+## 📂 Configuration Loading Hierarchy
 
-L'ordre de chargement en C# ASP.NET Core:
+Configuration loading order in C# ASP.NET Core:
 
-1. **appsettings.json** (settings par défaut)
-2. **appsettings.{Environment}.json** (overrides spécifiques à l'environment)
-3. **appsettings.{Environment}.secrets.json** (secrets spécifiques - override final)
-4. **Environment Variables** (overrides globales)
+1. **appsettings.json** (default settings)
+2. **appsettings.{Environment}.json** (environment-specific overrides)
+3. **appsettings.{Environment}.secrets.json** (environment-specific secrets - final override)
+4. **Environment Variables** (global overrides)
 
-**Pour Localhost**:
+**For Localhost**:
 1. appsettings.json
 2. appsettings.Localhost.json
-3. appsettings.Localhost.secrets.json ← **Authentification chargée ici**
+3. appsettings.Localhost.secrets.json ← **Authentication loaded here**
 
 ---
 
-## 🔄 Résolution de la ConnectionString
+## 🔄 ConnectionString Resolution
 
-### Sans Secrets (Production)
+### Without Secrets (Production)
 ```
 appsettings.json → Redis.ConnectionString = "redis://localhost:6382/0"
 ```
 
-### Avec Secrets (Localhost)
+### With Secrets (Localhost)
 ```
 appsettings.json → Redis.ConnectionString = "redis://localhost:6382/0"
 appsettings.Localhost.json → Redis.ConnectionString = "redis://localhost:6382/0"
 appsettings.Localhost.secrets.json → Redis.ConnectionString = "redis://admin:admin@localhost:6382/0"
 ↓
-Configuration finale = "redis://admin:admin@localhost:6382/0"
+Final configuration = "redis://admin:admin@localhost:6382/0"
 ```
 
 ---
 
-## 🚀 Format de Connection String Redis
+## 🚀 Redis Connection String Format
 
 ### Standard
 ```
 redis://[username[:password]@]host:port[/database]
 ```
 
-### Exemples
+### Examples
 
-**Sans authentification**:
+**Without authentication**:
 ```
 redis://localhost:6379/0
 ```
 
-**Avec authentification (ACL Redis 6+)**:
+**With authentication (Redis 6+ ACL)**:
 ```
 redis://admin:admin@localhost:6382/0
 ```
 
-**Production avec TLS**:
+**Production with TLS**:
 ```
 rediss://admin:securepassword@redis-prod.example.com:6380/0
 ```
@@ -137,11 +137,11 @@ redis://admin:admin@node1:6379,node2:6379,node3:6379/0
 
 ---
 
-## 🔐 Gestion des Secrets
+## 🔐 Secrets Management
 
 ### Local Development
 
-1. **Créer le fichier appsettings.Localhost.secrets.json**:
+1. **Create appsettings.Localhost.secrets.json**:
    ```json
    {
      "Redis": {
@@ -150,192 +150,192 @@ redis://admin:admin@node1:6379,node2:6379,node3:6379/0
    }
    ```
 
-2. **Ajouter à .gitignore** (déjà fait):
+2. **Add to .gitignore** (already done):
    ```
    appsettings.Localhost.secrets.json
    appsettings.Development.secrets.json
    appsettings.UAT.secrets.json
    ```
 
-3. **Le fichier n'est JAMAIS commité**
+3. **File is NEVER committed**
 
 ### Production
 
-Options recommandées:
+Recommended options:
 
 1. **Environment Variables**:
    ```bash
    export Redis__ConnectionString="redis://prod-user:secure-pass@redis-prod:6380/0"
    ```
 
-2. **Azure Key Vault** (si utilisant Azure):
+2. **Azure Key Vault** (if using Azure):
    ```
    Configuration["Redis:ConnectionString"]
-   # Chargé depuis Key Vault
+   # Loaded from Key Vault
    ```
 
-3. **AWS Secrets Manager** (si utilisant AWS):
+3. **AWS Secrets Manager** (if using AWS):
    ```
    Configuration["Redis:ConnectionString"]
-   # Chargé depuis Secrets Manager
+   # Loaded from Secrets Manager
    ```
 
-4. **Docker Secrets** (si utilisant Docker Swarm):
+4. **Docker Secrets** (if using Docker Swarm):
    ```
    Configuration["Redis:ConnectionString"]
-   # Chargé depuis Docker Secrets
+   # Loaded from Docker Secrets
    ```
 
 ---
 
-## ✅ Vérification de la Configuration
+## ✅ Configuration Verification
 
-### Tester la Connexion Redis
+### Test Redis Connection
 
 ```bash
-# Connexion sans auth (production)
+# Connection without auth (production)
 redis-cli -h localhost -p 6382
 ping
-# Résultat: PONG
+# Result: PONG
 
-# Connexion avec auth (développement)
+# Connection with auth (development)
 redis-cli -h localhost -p 6382 -u "redis://admin:admin@localhost:6382/0"
 ping
-# Résultat: PONG
+# Result: PONG
 
-# Ou avec les commandes séparées
+# Or with separate commands
 redis-cli -h localhost -p 6382 --user admin --pass admin
 AUTH admin admin
 ping
-# Résultat: PONG
+# Result: PONG
 ```
 
-### Vérifier que les Secrets sont Chargés
+### Verify Secrets are Loaded
 
-Pendant le développement, les logs afficheront:
+During development, logs will show:
 ```
 [Information] Loading configuration from appsettings.json
 [Information] Loading configuration from appsettings.Localhost.json
 [Information] Loading configuration from appsettings.Localhost.secrets.json
 ```
 
-La ConnectionString finale sera utilisée par IRedisService.
+The final ConnectionString will be used by IRedisService.
 
 ---
 
-## 📊 Configuration par Environment
+## 📊 Configuration by Environment
 
-| Environment | Fichier | Enabled | Avec Auth |
-|-------------|---------|---------|-----------|
-| Production | appsettings.json | false | Non |
-| Development | appsettings.Localhost.json + secrets | true | Oui |
-| Staging | appsettings.Staging.json + secrets | true | Oui |
-| UAT | appsettings.UAT.json + secrets | true | Oui |
+| Environment | File | Enabled | With Auth |
+|-------------|------|---------|-----------|
+| Production | appsettings.json | false | No |
+| Development | appsettings.Localhost.json + secrets | true | Yes |
+| Staging | appsettings.Staging.json + secrets | true | Yes |
+| UAT | appsettings.UAT.json + secrets | true | Yes |
 
 ---
 
 ## 🔧 Troubleshooting
 
-### Erreur: "Connection refused"
+### Error: "Connection refused"
 
 ```
-Cause: Redis n'est pas accessible
+Cause: Redis is not accessible
 Solution:
-  1. Vérifier que Redis écoute sur localhost:6382
+  1. Verify Redis is listening on localhost:6382
   2. redis-cli -h localhost -p 6382 ping
-  3. Vérifier les firewall rules
+  3. Check firewall rules
 ```
 
-### Erreur: "WRONGPASS invalid username-password pair"
+### Error: "WRONGPASS invalid username-password pair"
 
 ```
-Cause: Identifiants incorrects
+Cause: Incorrect credentials
 Solution:
-  1. Vérifier appsettings.Localhost.secrets.json
-  2. Vérifier que le format est: redis://admin:admin@localhost:6382/0
-  3. Vérifier que les identifiants correspondent à Redis ACL
+  1. Verify appsettings.Localhost.secrets.json
+  2. Verify format is: redis://admin:admin@localhost:6382/0
+  3. Verify credentials match Redis ACL
 ```
 
-### Erreur: "IO.Timeout"
+### Error: "IO.Timeout"
 
 ```
-Cause: Timeout de connexion
+Cause: Connection timeout
 Solution:
-  1. Vérifier que Redis répond: redis-cli -h localhost -p 6382 ping
-  2. Vérifier la latence réseau
-  3. Augmenter le timeout dans les options Redis
+  1. Verify Redis responds: redis-cli -h localhost -p 6382 ping
+  2. Check network latency
+  3. Increase timeout in Redis options
 ```
 
-### Configuration non chargée
+### Configuration not loaded
 
 ```
-Cause: secrets.json not found ou mal nommé
+Cause: secrets.json not found or misnamed
 Solution:
-  1. Vérifier le nom du fichier: appsettings.Localhost.secrets.json
-  2. Vérifier que le fichier est dans le bon répertoire
-  3. Vérifier que le JSON est valide
-  4. Redémarrer l'application
+  1. Verify filename: appsettings.Localhost.secrets.json
+  2. Verify file is in correct directory
+  3. Verify JSON is valid
+  4. Restart application
 ```
 
 ---
 
-## 📚 Format ConnectionString - Détails
+## 📚 ConnectionString Format - Details
 
 ```
 redis://[user:password@]hostname:port[/db]
 └─┬──┘  └─┬──┘ └─────┬─────┘ └──┬───┘ └┬┘
   │      │          │            │     └─ Database (0-15)
-  │      │          │            └─────── Port (6379 par défaut)
+  │      │          │            └─────── Port (6379 by default)
   │      │          └──────────────────── Host
   │      └──────────────────────────────── Password
-  └────────────────────────────────────── Scheme (redis ou rediss)
+  └────────────────────────────────────── Scheme (redis or rediss)
 ```
 
-### Paramètres
+### Parameters
 
-| Paramètre | Obligatoire | Défaut | Note |
-|-----------|------------|--------|------|
-| scheme | Oui | redis | redis = cleartext, rediss = TLS |
-| user | Non | - | Redis ACL username (6.0+) |
-| password | Non | - | Redis ACL password ou password simple |
-| host | Oui | - | Hostname ou IP |
-| port | Non | 6379 | Port Redis |
-| database | Non | 0 | Database number (0-15) |
+| Parameter | Required | Default | Note |
+|-----------|----------|---------|------|
+| scheme | Yes | redis | redis = cleartext, rediss = TLS |
+| user | No | - | Redis ACL username (6.0+) |
+| password | No | - | Redis ACL password or simple password |
+| host | Yes | - | Hostname or IP |
+| port | No | 6379 | Redis port |
+| database | No | 0 | Database number (0-15) |
 
-### Exemples Complexes
+### Complex Examples
 
 ```
 # TLS + Auth + Database 1
 rediss://admin:secure@redis.example.com:6380/1
 
-# Sans auth
+# Without auth
 redis://cache.internal/0
 
-# Avec auth mais sans database
+# With auth but no database
 redis://user:pass@redis.local:6379
 
-# Développement local
+# Local development
 redis://localhost:6379/0
 
-# Développement avec auth
+# Local development with auth
 redis://admin:admin@localhost:6382/0
 ```
 
 ---
 
-## ✨ Résumé
+## ✨ Summary
 
-✅ **Production**: ConnectionString sans auth dans appsettings.json  
-✅ **Développement**: ConnectionString avec auth dans appsettings.Localhost.secrets.json  
-✅ **Secrets**: Jamais committé en git (.gitignore)  
-✅ **Configuration**: Chargée automatiquement par ASP.NET Core  
+✅ **Production**: ConnectionString without auth in appsettings.json  
+✅ **Development**: ConnectionString with auth in appsettings.Localhost.secrets.json  
+✅ **Secrets**: Never committed to git (.gitignore)  
+✅ **Configuration**: Automatically loaded by ASP.NET Core  
 ✅ **Format**: `redis://[user:pass@]host:port[/db]`  
-✅ **Port**: 6382 (lieu de 6379 par défaut)  
-✅ **Database**: 0 (défaut)  
+✅ **Port**: 6382 (instead of default 6379)  
+✅ **Database**: 0 (default)  
 
 ---
 
-## 📖 Références
+## 📖 References
 
 - [StackExchange.Redis Connection Strings](https://stackexchange.github.io/StackExchange.Redis/Configuration)
 - [Redis ACL Docs](https://redis.io/topics/acl)
@@ -344,5 +344,5 @@ redis://admin:admin@localhost:6382/0
 
 ---
 
-**Last Updated**: 4 Décembre 2026  
-**Status**: ✅ Configuration complète et validée
+**Last Updated**: December 4, 2026  
+**Status**: ✅ Configuration complete and validated

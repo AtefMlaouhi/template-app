@@ -1,8 +1,8 @@
 # Egma.Template
 
-Modèle de solution .NET 10 issu d'Egma.Trading. Il reprend toute la partie technique (couches, CQRS, persistance, messaging, jobs, sécurité, observabilité, tests) avec un domaine d'exemple volontairement simple : `Item`.
+.NET 10 solution template from Egma.Trading. It includes all technical aspects (layers, CQRS, persistence, messaging, jobs, security, observability, testing) with a deliberately simple example domain: `Item`.
 
-Pour démarrer un nouveau service : copiez ce dossier, renommez `Egma.Template`, puis remplacez `Item` par votre domaine (voir « Ajouter une fonctionnalité »).
+To start a new service: copy this folder, rename `Egma.Template`, then replace `Item` with your domain (see "Adding a Feature").
 
 ---
 
@@ -10,118 +10,118 @@ Pour démarrer un nouveau service : copiez ce dossier, renommez `Egma.Template`,
 
 ```text
 src/
-  Egma.Template.Domain          Agrégats, règles, événements de domaine (aucune dépendance technique, sans MediatR)
-  Egma.Template.Application     CQRS (MediatR), validation, pipeline, traduction des événements, abstractions
-  Egma.Template.Infrastructure  EF Core, MassTransit/outbox, Hangfire jobs, auth, corrélation, services externes
-  Egma.Template.Api             Minimal APIs versionnées, OpenAPI, exceptions → ProblemDetails, logs, OTel, Hangfire
-  Egma.Template.Contract        DTOs, événements d'intégration, client Refit de l'API
-  Egma.Technical                Aspects techniques transverses (NuGet)
+  Egma.Template.Domain          Aggregates, rules, domain events (no technical dependencies, no MediatR)
+  Egma.Template.Application     CQRS (MediatR), validation, pipeline, event translation, abstractions
+  Egma.Template.Infrastructure  EF Core, MassTransit/outbox, Hangfire jobs, auth, correlation, external services
+  Egma.Template.Api             Versioned Minimal APIs, OpenAPI, exceptions → ProblemDetails, logs, OTel, Hangfire
+  Egma.Template.Contract        DTOs, integration events, Refit API client
+  Egma.Technical                Cross-cutting technical aspects (NuGet)
 tests/
   Domain / Application / Infrastructure / Integration (Testcontainers) / Architecture (NetArchTest)
 ```
 
-Les règles de dépendance et les conventions (suffixes, visibilité, domaine sans MediatR, handlers de domaine sans effet externe, publication sur le bus uniquement via l'outbox) sont **vérifiées par les tests d'architecture**.
+Dependency rules and conventions (naming, visibility, domain without MediatR, domain handlers without side effects, bus publishing only via outbox) are **verified by architecture tests**.
 
-### Parcours d'une commande
+### Command flow
 
 ```text
 POST /v1/api/items
   └─► LoggingBehavior ─► ValidationBehavior (FluentValidation → 400) ─► TransactionBehavior ─► CreateItemCommandHandler
-        Item.Create(...) lève ItemCreated
-        TransactionBehavior : IUnityOfWork.CommitAsync()  (une transaction SQL : données + outbox)
+        Item.Create(...) raises ItemCreated
+        TransactionBehavior : IUnityOfWork.CommitAsync()  (one SQL transaction: data + outbox)
           └─► SaveChanges ─► AuditableDataInterceptor (CreatedAt/By) ─► DomainEventPublisherInterceptor
-                └─► PublishIntegrationEventsOnDomainEvents ─► ItemCreatedIntegrationEvent ─► outbox MassTransit
-                      ├─► trigger SQL : copie dans OutboxMessageArchive (même transaction)
-                      └─► après commit : RabbitMQ (exchange egma-template.item-created) ─► ItemCreatedConsumer
-        réponse reconstruite après commit (IPostCommitResponse) : champs d'audit à jour
+                └─► PublishIntegrationEventsOnDomainEvents ─► ItemCreatedIntegrationEvent ─► MassTransit outbox
+                      ├─► SQL trigger: copy to OutboxMessageArchive (same transaction)
+                      └─► after commit: RabbitMQ (exchange egma-template.item-created) ─► ItemCreatedConsumer
+        response rebuilt after commit (IPostCommitResponse): audit fields updated
 ```
 
-## Ce que contient le modèle
+## What the template includes
 
-| Sujet | Mise en œuvre |
+| Subject | Implementation |
 | --- | --- |
-| CQRS | `ICommand<T>` / `IQuery<T>`, réponses `ErrorOr<T>`, handlers `internal sealed`, validateurs publics |
-| Pipeline | Logging → Validation → Transaction (commit automatique des commandes réussies, erreur de commit renvoyée) |
-| Événements de domaine | Levés par les agrégats, distribués pendant `SaveChanges` (tours successifs), ordre explicite (`[DomainEventHandlerOrder]`) |
-| Événements d'intégration | `Contract/IntegrationEvents`, types primitifs uniquement, URN et exchange fixes pour les consommateurs externes |
-| Outbox | Outbox EF MassTransit dans la même transaction que les données ; consommateurs derrière l'inbox EF (idempotence) + retry |
-| Archive | Chaque message de l'outbox est copié dans `OutboxMessageArchive` par un trigger (migration) ; l'application refuse de démarrer sans lui ; health check ; rejeu via `/outbox-archive/{id}/replay` (rôle admin) |
-| Persistance | EF Core SQL Server, 2 contextes (`AppDbContext`, `MassTransitDbContext`) sur une connexion partagée, retry, audit, soft delete, concurrence optimiste (`Version`) |
-| Jobs | Hangfire (stockage SQL, schéma `hangfire`), corrélation propagée, dashboard protégé par OIDC Keycloak, job récurrent `purge-deleted-items` |
-| Sécurité | JWT Keycloak ; policy par défaut `Reader` (rôle `read`), écriture `User` (`write`), administration `Admin` (`admin`) ; CORS limité aux origines configurées |
-| Services externes | Interface en Application ; implémentation fake (`UseFake = true`) ou client Refit réel (`UseFake = false`) ; `UseFake` obligatoire |
-| Démarrage | `ValidateOnBuild` + `ValidateScopes` dans tous les environnements : une dépendance manquante fait échouer le démarrage |
-| Erreurs | `IExceptionHandler` → ProblemDetails ; détail des exceptions seulement en Development/Localhost |
-| Observabilité | Serilog (JSON, Elasticsearch, Seq), OpenTelemetry (OTLP, Prometheus, Zipkin), identifiant de corrélation HTTP → messages → jobs |
-| Multi-tenant | `Tenant`, `ICurrentTenantService`, `ITenantManagementService` (socle, sans logique métier) |
-| API | Minimal APIs versionnées (`/v1/api`), Swagger OAuth2 (PKCE) en Development/Localhost, compression, health check `/q/health/ready` |
+| CQRS | `ICommand<T>` / `IQuery<T>`, `ErrorOr<T>` responses, `internal sealed` handlers, public validators |
+| Pipeline | Logging → Validation → Transaction (auto-commit successful commands, commit errors returned) |
+| Domain events | Raised by aggregates, distributed during `SaveChanges` (successive rounds), explicit ordering (`[DomainEventHandlerOrder]`) |
+| Integration events | `Contract/IntegrationEvents`, primitive types only, fixed URN and exchange for external consumers |
+| Outbox | MassTransit EF outbox in same transaction as data; consumers behind EF inbox (idempotence) + retry |
+| Archive | Each outbox message copied to `OutboxMessageArchive` by trigger (migration); app refuses to start without it; health check; replay via `/outbox-archive/{id}/replay` (admin role) |
+| Persistence | EF Core SQL Server, 2 contexts (`AppDbContext`, `MassTransitDbContext`) on shared connection, retry, audit, soft delete, optimistic concurrency (`Version`) |
+| Jobs | Hangfire (SQL storage, `hangfire` schema), correlation propagated, dashboard protected by Keycloak OIDC, recurring job `purge-deleted-items` |
+| Security | Keycloak JWT; default policy `Reader` (role `read`), write `User` (`write`), admin `Admin` (`admin`); CORS limited to configured origins |
+| External services | Interface in Application; fake implementation (`UseFake = true`) or real Refit client (`UseFake = false`); `UseFake` mandatory |
+| Startup | `ValidateOnBuild` + `ValidateScopes` in all environments: missing dependency fails startup |
+| Errors | `IExceptionHandler` → ProblemDetails; exception details only in Development/Localhost |
+| Observability | Serilog (JSON, Elasticsearch, Seq), OpenTelemetry (OTLP, Prometheus, Zipkin), correlation ID HTTP → messages → jobs |
+| Multi-tenant | `Tenant`, `ICurrentTenantService`, `ITenantManagementService` (foundation, no business logic) |
+| API | Versioned Minimal APIs (`/v1/api`), Swagger OAuth2 (PKCE) in Development/Localhost, compression, health check `/q/health/ready` |
 
-Les services et le pipeline de présentation communs sont configurés via `Egma.Technical.Http` (`AddApiHost`, `AddPresentation`, `UsePresentation`) : chaque API fournit sa politique CORS, ses métadonnées OpenAPI, son nom Swagger et les options de sa page d'accueil. L'assembly fourni permet à `AddPresentation` de trouver la documentation XML et à `AddEndpoints` de découvrir les implémentations de `IEndpoint`.
+Common presentation services and pipeline are configured via `Egma.Technical.Http` (`AddApiHost`, `AddPresentation`, `UsePresentation`): each API provides its CORS policy, OpenAPI metadata, Swagger name, and welcome page options. The provided assembly allows `AddPresentation` to find XML documentation and `AddEndpoints` to discover `IEndpoint` implementations.
 
-## Démarrer en local
+## Running locally
 
-Prérequis : .NET SDK 10, Docker, et en local SQL Server, RabbitMQ et Keycloak (les ports de `appsettings.Localhost.json` correspondent à l'environnement EGMA : SQL `1435`, RabbitMQ `5673`, Keycloak `8084`).
+Prerequisites: .NET SDK 10, Docker, and locally SQL Server, RabbitMQ, and Keycloak (ports in `appsettings.Localhost.json` match EGMA environment: SQL `1435`, RabbitMQ `5673`, Keycloak `8084`).
 
-1. Copier `src/Egma.Template.Api/appsettings.Localhost.secrets.example.json` en `appsettings.Localhost.secrets.json` (ignoré par git) et renseigner les secrets.
-2. Lancer l'API (profil `Localhost`, http://localhost:5520) : les migrations s'appliquent automatiquement en `Development` et `Localhost`.
-3. Swagger : http://localhost:5520/swagger. Dans Keycloak, ajouter `http://localhost:5520/*` et `https://localhost:7020/*` aux redirections et origines du client.
+1. Copy `src/Egma.Template.Api/appsettings.Localhost.secrets.example.json` to `appsettings.Localhost.secrets.json` (git-ignored) and fill in secrets.
+2. Run the API (profile `Localhost`, http://localhost:5520): migrations apply automatically in `Development` and `Localhost`.
+3. Swagger: http://localhost:5520/swagger. In Keycloak, add `http://localhost:5520/*` and `https://localhost:7020/*` to client redirects and origins.
 
 ### VS Code
 
-`.vscode` fournit les lancements `Localhost` (profil `http localhost`, Swagger ouvert automatiquement), `Development` et `Uat`, les tâches `build` / `publish` et `test with full coverage report` (rapport HTML dans `coverage/report`, via `dotnet tool restore`). Les outils EF pointent sur `src/Egma.Template.Infrastructure`.
+`.vscode` provides launch configurations for `Localhost` (profile `http localhost`, Swagger opens automatically), `Development`, and `Uat`, tasks for `build` / `publish` and `test with full coverage report` (HTML report in `coverage/report`, via `dotnet tool restore`). EF tools point to `src/Egma.Template.Infrastructure`.
 
 ### Migrations
 
 ```bash
-# ASPNETCORE_ENVIRONMENT choisit la configuration utilisée par les outils EF (Localhost par défaut)
-dotnet ef migrations add <Nom> --context AppDbContext \
+# ASPNETCORE_ENVIRONMENT selects the configuration used by EF tools (Localhost by default)
+dotnet ef migrations add <Name> --context AppDbContext \
   --project src/Egma.Template.Infrastructure --startup-project src/Egma.Template.Infrastructure \
   --output-dir Database/Migrations/App
 ```
 
-En UAT/Prod, les migrations (y compris celles de `MassTransitDbContext`, qui créent le trigger d'archive) doivent être déployées avant l'application.
+In UAT/Prod, migrations (including `MassTransitDbContext`, which create the archive trigger) must be deployed before the application.
 
 ### Tests
 
 ```bash
-dotnet test Egma.Template.slnx   # les tests d'intégration démarrent SQL Server via Testcontainers (Docker requis)
-dotnet test tests/Egma.Technical.Tests --collect:"XPlat Code Coverage"   # tests techniques et rapport Cobertura, sans conteneurs
+dotnet test Egma.Template.slnx   # integration tests start SQL Server via Testcontainers (Docker required)
+dotnet test tests/Egma.Technical.Tests --collect:"XPlat Code Coverage"   # technical tests and Cobertura report, no containers
 ```
 
-## Ajouter une fonctionnalité
+## Adding a Feature
 
-1. **Domaine** : agrégat (`Entity<TId>`, `IAggregateRoot`), méthodes qui renvoient `ErrorOr`, événements de domaine.
-2. **Application** : commandes/requêtes dans `Features/<Nom>`, validateurs, repository en abstraction ; les handlers ne commitent pas (le pipeline le fait).
-3. **Événements sortants** : contrat dans `Contract/IntegrationEvents`, traduction dans `PublishIntegrationEventsOnDomainEvents`, type ajouté au registre de rejeu (`OutboxReplayMessageRegistry`).
-4. **Infrastructure** : configuration EF, repository, migration.
-5. **Api** : classe `IV1Endpoint` dans `Features/<Nom>` avec la policy adaptée.
-6. **Tests** : domaine, handlers, et un test d'intégration si la persistance est en jeu.
+1. **Domain**: aggregate (`Entity<TId>`, `IAggregateRoot`), methods returning `ErrorOr`, domain events.
+2. **Application**: commands/queries in `Features/<Name>`, validators, repository as abstraction; handlers don't commit (pipeline does).
+3. **Outgoing events**: contract in `Contract/IntegrationEvents`, translation in `PublishIntegrationEventsOnDomainEvents`, type added to replay registry (`OutboxReplayMessageRegistry`).
+4. **Infrastructure**: EF configuration, repository, migration.
+5. **Api**: `IV1Endpoint` class in `Features/<Name>` with appropriate policy.
+6. **Tests**: domain, handlers, and integration test if persistence is involved.
 
 ## Configuration
 
-| Clé | Rôle |
+| Key | Role |
 | --- | --- |
-| `UseFake` | **Obligatoire.** `true` : services externes simulés ; `false` : clients réels (`ExternalServices:*:BaseUrl`) |
-| `ConnectionStrings:Default` | SQL Server (données, outbox, Hangfire) |
-| `Options:AppSchema` / `Options:MassTransitSchema` | Schémas SQL (doivent correspondre aux migrations) |
-| `Messaging:RabbitMq` | Hôte, port, vhost, identifiants |
-| `Messaging:ForceGcAfterConsume` | Diagnostic uniquement, `false` par défaut : force un GC complet et bloquant après chaque consommation, même en échec. Ne concerne pas le polling SQL de l'outbox et ne garantit pas une baisse de la mémoire résidente. Peut suspendre tout le processus et dégrader le débit ; laisser désactivé en production. |
-| `Auth` | Keycloak : autorité, audience, client, rôles par policy |
-| `Cors:AllowedOrigins` | Origines autorisées (aucune par défaut) |
-| `OpenApi` | Version, titre, description, licence et nom du document dans Swagger UI |
-| `WelcomePage` | Titre, nom du service et liens de la page d'accueil |
-| `OpenTelemetry`, `Zipkin`, `Elasticsearch`, `Serilog` | Observabilité |
+| `UseFake` | **Mandatory.** `true`: external services mocked; `false`: real clients (`ExternalServices:*:BaseUrl`) |
+| `ConnectionStrings:Default` | SQL Server (data, outbox, Hangfire) |
+| `Options:AppSchema` / `Options:MassTransitSchema` | SQL schemas (must match migrations) |
+| `Messaging:RabbitMq` | Host, port, vhost, credentials |
+| `Messaging:ForceGcAfterConsume` | Diagnostic only, `false` by default: forces full blocking GC after each consume, even on failure. Does not affect SQL outbox polling and doesn't guarantee resident memory reduction. Can suspend the entire process and degrade throughput; leave disabled in production. |
+| `Auth` | Keycloak: authority, audience, client, roles per policy |
+| `Cors:AllowedOrigins` | Allowed origins (none by default) |
+| `OpenApi` | Version, title, description, license, and document name in Swagger UI |
+| `WelcomePage` | Title, service name, and welcome page links |
+| `OpenTelemetry`, `Zipkin`, `Elasticsearch`, `Serilog` | Observability |
 
-Les deux contextes EF partagent une connexion SQL par scope. Le conteneur la dispose en fin de scope ; avec le pooling SQL activé, la connexion physique peut être conservée pour réutilisation. La mémoire managée est récupérée par le GC et n'est pas nécessairement rendue immédiatement au système.
+The two EF contexts share one SQL connection per scope. The container disposes it at scope end; with SQL pooling enabled, the physical connection may be reused. Managed memory is recovered by GC and not necessarily returned immediately to the OS.
 
-Le canal Elasticsearch du sink Serilog reste actif pendant la vie de l'application. À l'arrêt, Serilog ferme le sink et tente de vider ses buffers ; leur mémoire devient récupérable par le GC lorsqu'elle n'est plus référencée. Cela ne garantit ni la livraison des logs en cas d'échec ni une baisse immédiate de la mémoire résidente.
+The Elasticsearch channel of the Serilog sink remains active during application lifetime. On shutdown, Serilog closes the sink and attempts to flush its buffers; their memory becomes recoverable by GC when no longer referenced. This doesn't guarantee log delivery on failure or immediate resident memory reduction.
 
-**Libération de la mémoire :** .NET n'offre pas de garantie de libération immédiate vers le système d'exploitation. `Log.CloseAndFlushAsync()` libère les ressources non-managées (connexions, canaux) ; la mémoire managée restante est rendue au GC, qui décide de son moment de libération. Forcer `GC.Collect()` à l'arrêt est contre-productif et masque les vrais problèmes. Vérifiez plutôt l'absence de fuite avec un profileur (aucune fuite n'est détectée depuis 5 heures dans ce projet).
+**Memory release**: .NET offers no guarantee of immediate release to the OS. `Log.CloseAndFlushAsync()` releases unmanaged resources (connections, channels); remaining managed memory is returned to GC, which decides when to release it. Forcing `GC.Collect()` on shutdown is counterproductive and masks real issues. Instead, verify no leaks with a profiler (no leaks detected in this project over 5 hours).
 
-`OpenApi:Version` modifie la version affichée dans le document ; son chemin reste `/swagger/v1/swagger.json`.
+`OpenApi:Version` changes the displayed version in the document; its path remains `/swagger/v1/swagger.json`.
 
-## Pistes d'amélioration volontairement laissées de côté
+## Intentionally deferred improvement areas
 
-- Résilience HTTP des clients externes (`Microsoft.Extensions.Http.Resilience`) et propagation d'en-têtes.
-- Pipeline CI (build, tests, analyse des paquets vulnérables).
-- Saga MassTransit : non incluse ; voir `QuoteToBookStateMachine` dans Egma.Trading pour le pattern.
+- HTTP resilience for external clients (`Microsoft.Extensions.Http.Resilience`) and header propagation.
+- CI pipeline (build, tests, vulnerable package analysis).
+- MassTransit Saga: not included; see `QuoteToBookStateMachine` in Egma.Trading for the pattern.

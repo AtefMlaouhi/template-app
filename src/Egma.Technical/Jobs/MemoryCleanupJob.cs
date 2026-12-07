@@ -5,8 +5,8 @@ using Egma.Technical.Jobs.MemoryManagement;
 namespace Egma.Technical.Jobs;
 
 /// <summary>
-/// Job Hangfire pour l'analyse et libération de la mémoire morte.
-/// S'exécute toutes les 10 minutes.
+/// Hangfire job for analyzing and releasing dead memory.
+/// Executes every 10 minutes.
 /// </summary>
 public partial class MemoryCleanupJob
 {
@@ -22,7 +22,7 @@ public partial class MemoryCleanupJob
     }
 
     /// <summary>
-    /// Analyse et nettoie la mémoire.
+    /// Analyzes and cleans memory.
     /// </summary>
     [JobDisplayName("Memory Cleanup - Analyze and Free Dead Memory")]
     public async Task ExecuteAsync(CancellationToken cancellationToken)
@@ -55,16 +55,15 @@ public partial class MemoryCleanupJob
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "🧹 Démarrage du nettoyage mémoire planifié")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "🧹 Scheduled memory cleanup started")]
     private static partial void LogCleanupStarted(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "📊 Statistiques finales - WorkingSet: {WorkingSetMB}MB | PrivateMemory: {PrivateMemoryMB}MB | ManagedMemory: {ManagedMemoryMB}MB | Mémoire libérée: {FreedMB}MB")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "📊 Final statistics - WorkingSet: {WorkingSetMB}MB | PrivateMemory: {PrivateMemoryMB}MB | ManagedMemory: {ManagedMemoryMB}MB | Memory freed: {FreedMB}MB")]
     private static partial void LogFinalStatistics(ILogger logger, long workingSetMB, long privateMemoryMB, long managedMemoryMB, long freedMB);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "⏸️ Nettoyage mémoire annulé")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "⏸️ Memory cleanup cancelled")]
     private static partial void LogCleanupCancelled(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "❌ Erreur lors du nettoyage mémoire")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "❌ Error during memory cleanup")]
     private static partial void LogCleanupError(ILogger logger, Exception exception);
 }
-

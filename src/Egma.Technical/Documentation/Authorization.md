@@ -1,14 +1,14 @@
 # 🔐 Authorization & Authentication
 
-## 📌 Vue d'ensemble
+## 📌 Overview
 
-Le module d'autorisation fournit une implémentation complète de l'authentification OAuth2/OIDC et de l'autorisation basée sur les rôles et permissions. Il intègre la traçabilité avec OpenTelemetry.
+The authorization module provides a complete implementation of OAuth2/OIDC authentication and role and permission-based authorization. It integrates traceability with OpenTelemetry.
 
 ## 🏗️ Architecture
 
 ```mermaid
 graph LR
-    Request["Requête HTTP"]
+    Request["HTTP Request"]
     Auth["Authentication Middleware"]
     AuthPolicy["Authorization Policy"]
     Tracing["Authorization Tracing"]
@@ -27,29 +27,29 @@ graph LR
     style Handler fill:#50E3C2
 ```
 
-## 🔑 Composants Clés
+## 🔑 Key Components
 
 ### 1. **Authorization**
-Classe principale qui gère la logique d'autorisation avec traçabilité.
+Main class managing authorization logic with traceability.
 
-**Fichier**: `Authorizations/Authorization.cs`
+**File**: `Authorizations/Authorization.cs`
 
 ```csharp
 public class Authorization
 {
-    // Vérifier si un utilisateur a une permission
+    // Check if user has permission
     public Task<bool> HasPermissionAsync(string permission, CancellationToken ct);
     
-    // Vérifier si un utilisateur a un rôle
+    // Check if user has role
     public Task<bool> HasRoleAsync(string role, CancellationToken ct);
     
-    // Vérifier si un utilisateur a une ressource
+    // Check if user has resource
     public Task<bool> HasResourceAsync(string resource, CancellationToken ct);
 }
 ```
 
 ### 2. **AuthorizationPolicies**
-Définition des politiques d'autorisation.
+Definition of authorization policies.
 
 ```csharp
 public class AuthorizationPolicies
@@ -61,36 +61,36 @@ public class AuthorizationPolicies
 ```
 
 ### 3. **TracingAuthorizationService**
-Service avec traçabilité OpenTelemetry intégrée.
+Service with integrated OpenTelemetry traceability.
 
 ```csharp
 public class TracingAuthorizationService
 {
-    // Chaque appel est tracé avec OpenTelemetry
+    // Each call is traced with OpenTelemetry
     public Task<AuthorizationResult> CheckAsync(AuthorizationContext context);
 }
 ```
 
 ### 4. **Identity Provider Integration**
-Support des fournisseurs d'identité externes (OAuth2, OIDC, SAML).
+Support for external identity providers (OAuth2, OIDC, SAML).
 
 ## 🚀 Configuration
 
-### Dans Program.cs
+### In Program.cs
 
 ```csharp
 builder.Services.AddAuthorization(options =>
 {
-    // Politique d'administrateur
+    // Administrator policy
     options.AddPolicy(AuthorizationPolicies.AdminOnly, policy =>
         policy.RequireRole("Admin"));
     
-    // Politique de gestion utilisateurs
+    // User management policy
     options.AddPolicy(AuthorizationPolicies.UserManagement, policy =>
         policy.RequireClaim("permission", "user.manage"));
 });
 
-// Configuration de l'authentification
+// Authentication configuration
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultScheme = "jwt";
@@ -118,9 +118,9 @@ builder.Services.AddAuthentication(options =>
 }
 ```
 
-## 💡 Exemples d'Utilisation
+## 💡 Usage Examples
 
-### 1. Protéger une Endpoint
+### 1. Protect an Endpoint
 
 ```csharp
 [ApiController]
@@ -136,7 +136,7 @@ public class AdminController : ControllerBase
 }
 ```
 
-### 2. Vérifier les Permissions Dynamiquement
+### 2. Check Permissions Dynamically
 
 ```csharp
 public class ReportService
@@ -145,7 +145,7 @@ public class ReportService
     
     public async Task<Report> GetReportAsync(string reportId, CancellationToken ct)
     {
-        // Vérifier la permission
+        // Check permission
         if (!await _authorization.HasPermissionAsync("report.read", ct))
             throw new UnauthorizedAccessException("Cannot read reports");
             
@@ -154,7 +154,7 @@ public class ReportService
 }
 ```
 
-### 3. Utiliser l'Authorization dans MediatR
+### 3. Use Authorization in MediatR
 
 ```csharp
 public class GetUserQuery : IRequest<UserDto>
@@ -169,7 +169,7 @@ public class GetUserQueryHandler : IRequestHandler<GetUserQuery, UserDto>
     
     public async Task<UserDto> Handle(GetUserQuery request, CancellationToken ct)
     {
-        // Vérifier l'accès aux ressources utilisateur
+        // Check access to user resources
         if (!await _authorization.HasResourceAsync($"user:{request.UserId}", ct))
             throw new UnauthorizedAccessException();
             
@@ -178,7 +178,7 @@ public class GetUserQueryHandler : IRequestHandler<GetUserQuery, UserDto>
 }
 ```
 
-### 4. Policy Handler Personnalisé
+### 4. Custom Policy Handler
 
 ```csharp
 public class AgeRequirementHandler : AuthorizationHandler<AgeRequirement>
@@ -204,27 +204,27 @@ public class AgeRequirement : IAuthorizationRequirement
 }
 ```
 
-## 🎯 Cas d'Usage Courants
+## 🎯 Common Use Cases
 
-### Admin Uniquement
+### Admin Only
 ```csharp
 [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
 public IActionResult AdminAction() { }
 ```
 
-### Rôle Spécifique
+### Specific Role
 ```csharp
 [Authorize(Roles = "Manager,Admin")]
 public IActionResult ManagerAction() { }
 ```
 
-### Permission Spécifique
+### Specific Permission
 ```csharp
 [Authorize(Policy = AuthorizationPolicies.UserManagement)]
 public IActionResult ManageUsers() { }
 ```
 
-### Combinaison de Politiques
+### Combination of Policies
 ```csharp
 options.AddPolicy("ManagerOrAdmin", policy =>
     policy.RequireAssertion(context =>
@@ -234,16 +234,16 @@ options.AddPolicy("ManagerOrAdmin", policy =>
 
 ## 📊 Telemetry
 
-### Span Tracé
+### Traced Span
 
 ```csharp
-// Chaque vérification d'autorisation crée un span:
+// Each authorization check creates a span:
 Activity.Current?.AddTag("authorization.check", "user.manage");
 Activity.Current?.AddTag("authorization.result", result);
 Activity.Current?.AddTag("authorization.duration_ms", duration);
 ```
 
-### Logs Associés
+### Associated Logs
 
 ```json
 {
@@ -260,14 +260,14 @@ Activity.Current?.AddTag("authorization.duration_ms", duration);
 }
 ```
 
-## ⚠️ Pièges Courants
+## ⚠️ Common Pitfalls
 
-| Piège | Solution |
+| Pitfall | Solution |
 |---|---|
-| ❌ Authentification non configurée | ✅ Toujours appeler `AddAuthentication()` avant `AddAuthorization()` |
-| ❌ Oublier `[Authorize]` | ✅ Utiliser `[AllowAnonymous]` explicitement pour endpoints publiques |
-| ❌ Chevauchement de politiques | ✅ Utiliser des noms de politiques descriptifs et uniques |
-| ❌ Claims non présents | ✅ Vérifier la source du token et les mappings de claims |
+| ❌ Authentication not configured | ✅ Always call `AddAuthentication()` before `AddAuthorization()` |
+| ❌ Forget `[Authorize]` | ✅ Use `[AllowAnonymous]` explicitly for public endpoints |
+| ❌ Policy overlap | ✅ Use descriptive and unique policy names |
+| ❌ Claims not present | ✅ Check token source and claim mappings |
 
 ## 🧪 Tests
 
@@ -290,14 +290,14 @@ public async Task HasPermissionAsync_WithValidPermission_ReturnsTrue()
 }
 ```
 
-## 🔗 Ressources Associées
+## 🔗 Related Resources
 
 - [Authorization.cs](../Authorizations/Authorization.cs)
 - [AuthorizationPolicies.cs](../Authorizations/AuthorizationPolicies.cs)
 - [TracingAuthorizationService.cs](../Authorizations/TracingAuthorizationService.cs)
 - [Configuration.md](./Configuration.md)
 
-## 📚 Références
+## 📚 References
 
 - [ASP.NET Core Authorization](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/)
 - [OAuth 2.0 Specification](https://tools.ietf.org/html/rfc6749)
@@ -305,5 +305,5 @@ public async Task HasPermissionAsync_WithValidPermission_ReturnsTrue()
 
 ---
 
-**Dernière mise à jour**: Décembre 2024  
+**Last updated**: December 2024  
 **Version**: 1.0.0

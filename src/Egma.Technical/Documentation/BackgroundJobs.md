@@ -1,8 +1,8 @@
 # ⏰ Background Jobs
 
-## 📌 Vue d'ensemble
+## 📌 Overview
 
-Le module Background Jobs fournit une solution complète pour les tâches planifiées et asynchrones avec Hangfire. Cela inclut l'interface de monitoring, la persistance, et la gestion des failovers.
+The Background Jobs module provides a complete solution for scheduled and asynchronous tasks with Hangfire. This includes the monitoring interface, persistence, and failover management.
 
 ## 🏗️ Architecture
 
@@ -39,10 +39,10 @@ graph TB
     style Retry fill:#BD10E0
 ```
 
-## 🔑 Composants Clés
+## 🔑 Key Components
 
 ### 1. **HangfireExtensions**
-Configuration de base de Hangfire.
+Basic Hangfire configuration.
 
 ```csharp
 public static class HangfireExtensions
@@ -57,7 +57,7 @@ public static class HangfireExtensions
 ```
 
 ### 2. **HangfireDashboardExtensions**
-Configuration et sécurité du dashboard.
+Dashboard configuration and security.
 
 ```csharp
 public static class HangfireDashboardExtensions
@@ -69,22 +69,22 @@ public static class HangfireDashboardExtensions
 ```
 
 ### 3. **Job Scheduler**
-Enregistrement et planification des jobs.
+Job registration and scheduling.
 
 ## 🚀 Configuration
 
-### Dans Program.cs
+### In Program.cs
 
 ```csharp
-// Enregistrer Hangfire
+// Register Hangfire
 builder.Services.AddHangfireServices(builder.Configuration);
 
 var app = builder.Build();
 
-// Configurer Hangfire
+// Configure Hangfire
 app.UseHangfireServices();
 
-// Mapper le dashboard
+// Map the dashboard
 app.MapHangfireDashboard("/hangfire", new DashboardOptions
 {
     Authorization = new[] { new HangfireAuthorizationFilter() },
@@ -113,7 +113,7 @@ app.Run();
 }
 ```
 
-## 💡 Exemples d'Utilisation
+## 💡 Usage Examples
 
 ### 1. Fire & Forget Jobs
 
@@ -124,7 +124,7 @@ public class NotificationService
     
     public void SendEmailAsync(string email, string subject, string body)
     {
-        // Enqueuer le job immédiatement
+        // Enqueue the job immediately
         _backgroundJobClient.Enqueue<EmailSender>(x => 
             x.SendAsync(email, subject, body, CancellationToken.None));
     }
@@ -134,13 +134,13 @@ public class EmailSender
 {
     public async Task SendAsync(string email, string subject, string body, CancellationToken ct)
     {
-        // Envoyer l'email
-        // Ce code s'exécute dans un worker en arrière-plan
+        // Send the email
+        // This code executes in a background worker
     }
 }
 ```
 
-### 2. Scheduled Jobs (Planifiés)
+### 2. Scheduled Jobs
 
 ```csharp
 public class ReportGenerationService
@@ -149,19 +149,19 @@ public class ReportGenerationService
     
     public void ScheduleDailyReports()
     {
-        // Générer un rapport chaque jour à 2h du matin
+        // Generate a report every day at 2 AM
         _recurringJobManager.AddOrUpdate<ReportGenerator>(
             jobId: "daily-sales-report",
             methodCall: x => x.GenerateSalesReportAsync(CancellationToken.None),
             cronExpression: Cron.Daily(2, 0));
         
-        // Toutes les heures
+        // Every hour
         _recurringJobManager.AddOrUpdate<ReportGenerator>(
             jobId: "hourly-metrics",
             methodCall: x => x.GenerateMetricsAsync(CancellationToken.None),
             cronExpression: Cron.Hourly());
         
-        // Chaque lundi à midi
+        // Every Monday at noon
         _recurringJobManager.AddOrUpdate<ReportGenerator>(
             jobId: "weekly-summary",
             methodCall: x => x.GenerateWeeklySummaryAsync(CancellationToken.None),
@@ -173,17 +173,17 @@ public class ReportGenerator
 {
     public async Task GenerateSalesReportAsync(CancellationToken ct)
     {
-        // Générer le rapport
+        // Generate the report
     }
     
     public async Task GenerateMetricsAsync(CancellationToken ct)
     {
-        // Générer les métriques
+        // Generate the metrics
     }
     
     public async Task GenerateWeeklySummaryAsync(CancellationToken ct)
     {
-        // Générer le résumé hebdomadaire
+        // Generate the weekly summary
     }
 }
 ```
@@ -197,7 +197,7 @@ public class OrderService
     
     public void ProcessRefund(string orderId)
     {
-        // Enqueuer le job pour s'exécuter dans 24 heures
+        // Enqueue the job to run in 24 hours
         _backgroundJobClient.Schedule<RefundProcessor>(x =>
             x.ProcessAsync(orderId, CancellationToken.None),
             TimeSpan.FromHours(24));
@@ -208,7 +208,7 @@ public class RefundProcessor
 {
     public async Task ProcessAsync(string orderId, CancellationToken ct)
     {
-        // Traiter le remboursement
+        // Process the refund
     }
 }
 ```
@@ -222,15 +222,15 @@ public class ComplexWorkflowService
     
     public void StartComplexWorkflow()
     {
-        // Job initial
+        // Initial job
         var jobId = _backgroundJobClient.Enqueue<WorkflowStep1>(x => 
             x.ExecuteAsync(CancellationToken.None));
         
-        // Job 2 s'exécute après Job 1
+        // Job 2 executes after Job 1
         var jobId2 = _backgroundJobClient.ContinueJobWith<WorkflowStep2>(jobId, x =>
             x.ExecuteAsync(CancellationToken.None));
         
-        // Job 3 s'exécute après Job 2
+        // Job 3 executes after Job 2
         _backgroundJobClient.ContinueJobWith<WorkflowStep3>(jobId2, x =>
             x.ExecuteAsync(CancellationToken.None));
     }
@@ -261,13 +261,13 @@ public class BulkExportService
     
     public void ExportAllUsers(ExportFormat format)
     {
-        // Récupérer les IDs utilisateurs
+        // Get user IDs
         var userIds = GetAllUserIds(); // IEnumerable<string>
         
-        // Créer un job batch
+        // Create a batch job
         var batch = new BatchClient(_backgroundJobClient);
         
-        // Enqueuer un job pour chaque utilisateur
+        // Enqueue a job for each user
         batch.StartNew(batchId =>
         {
             foreach (var userId in userIds)
@@ -277,7 +277,7 @@ public class BulkExportService
             }
         });
         
-        // Exécuter un job de finalisation après tous les autres
+        // Execute a finalization job after all others
         _backgroundJobClient.ContinueJobWith<ExportFinalizer>(
             batchId,
             x => x.FinalizeAsync(format, CancellationToken.None));
@@ -294,7 +294,7 @@ public class ResilientJobService
     
     public void EnqueueWithRetry(string jobData)
     {
-        // Enqueuer avec 3 tentatives en cas d'erreur
+        // Enqueue with 3 retries on error
         var jobId = _backgroundJobClient.Enqueue<ResilientProcessor>(x =>
             x.ProcessWithRetryAsync(jobData, CancellationToken.None));
     }
@@ -308,37 +308,37 @@ public class ResilientProcessor
     {
         try
         {
-            // Traiter les données
+            // Process the data
             await ProcessAsync(jobData, ct);
         }
         catch (TemporaryException ex)
         {
-            _logger.LogWarning($"Erreur temporaire: {ex.Message}. Nouvelle tentative...");
-            throw; // Hangfire va réessayer automatiquement
+            _logger.LogWarning($"Temporary error: {ex.Message}. Retrying...");
+            throw; // Hangfire will automatically retry
         }
         catch (PermanentException ex)
         {
-            _logger.LogError($"Erreur permanente: {ex.Message}. Abandon.");
-            // Envoyer une alerte
+            _logger.LogError($"Permanent error: {ex.Message}. Giving up.");
+            // Send an alert
         }
     }
     
     private async Task ProcessAsync(string jobData, CancellationToken ct)
     {
-        // Logique métier
+        // Business logic
     }
 }
 ```
 
 ## 📊 Telemetry
 
-### Dashboard Hangfire
+### Hangfire Dashboard
 
-L'interface web est accessible à `/hangfire` et affiche :
-- 📊 État des jobs (Succeeded, Failed, Enqueued, Processing)
-- 📈 Statistiques de performance
-- 🔄 Historique des exécutions
-- 🛠️ Actions de maintenance
+The web interface is accessible at `/hangfire` and displays:
+- 📊 Job status (Succeeded, Failed, Enqueued, Processing)
+- 📈 Performance statistics
+- 🔄 Execution history
+- 🛠️ Maintenance actions
 
 ### Logs
 
@@ -357,28 +357,28 @@ L'interface web est accessible à `/hangfire` et affiche :
 }
 ```
 
-## 🎯 Expressions CRON Courantes
+## 🎯 Common CRON Expressions
 
-| Expression | Fréquence |
+| Expression | Frequency |
 |---|---|
-| `Cron.Minutely()` | Chaque minute |
-| `Cron.Hourly()` | Chaque heure |
-| `Cron.Daily()` | Chaque jour à minuit |
-| `Cron.Daily(2, 30)` | Chaque jour à 2h30 |
-| `Cron.Weekly()` | Chaque lundi à minuit |
-| `Cron.Weekly(DayOfWeek.Friday, 15, 0)` | Chaque vendredi à 15h |
-| `Cron.Monthly()` | Le 1er de chaque mois |
-| `Cron.YearlyOnJanuary1()` | 1er janvier |
+| `Cron.Minutely()` | Every minute |
+| `Cron.Hourly()` | Every hour |
+| `Cron.Daily()` | Every day at midnight |
+| `Cron.Daily(2, 30)` | Every day at 2:30 AM |
+| `Cron.Weekly()` | Every Monday at midnight |
+| `Cron.Weekly(DayOfWeek.Friday, 15, 0)` | Every Friday at 3 PM |
+| `Cron.Monthly()` | 1st of every month |
+| `Cron.YearlyOnJanuary1()` | January 1st |
 
-## ⚠️ Pièges Courants
+## ⚠️ Common Pitfalls
 
-| Piège | Solution |
+| Pitfall | Solution |
 |---|---|
-| ❌ Jobs qui se chevauchent | ✅ Utiliser des locks ou vérifier l'état précédent |
-| ❌ Dépendances non injectées | ✅ Enregistrer les dépendances dans DI |
-| ❌ Pas de gestion d'erreur | ✅ Implémenter retry et fallback |
-| ❌ Jobs trop longs | ✅ Diviser en sous-jobs avec continuations |
-| ❌ Pas de monitoring | ✅ Utiliser le Hangfire Dashboard |
+| ❌ Overlapping jobs | ✅ Use locks or check previous state |
+| ❌ Uninjected dependencies | ✅ Register dependencies in DI |
+| ❌ No error handling | ✅ Implement retry and fallback |
+| ❌ Jobs too long | ✅ Split into sub-jobs with continuations |
+| ❌ No monitoring | ✅ Use the Hangfire Dashboard |
 
 ## 🧪 Tests
 
@@ -393,16 +393,16 @@ public async Task ProcessAsync_WithValidData_Succeeds()
     await processor.SendAsync("test@example.com", "Subject", "Body", CancellationToken.None);
     
     // Assert
-    // Vérifier que l'email a été envoyé
+    // Verify that the email was sent
 }
 ```
 
-## 🔗 Ressources Associées
+## 🔗 Associated Resources
 
 - [HangfireExtensions.cs](../Jobs/HangfireExtensions.cs)
 - [HangfireDashboardExtensions.cs](../Jobs/HangfireDashboardExtensions.cs)
 
-## 📚 Références
+## 📚 References
 
 - [Hangfire Documentation](https://docs.hangfire.io/)
 - [CRON Expressions](https://en.wikipedia.org/wiki/Cron)
@@ -410,5 +410,5 @@ public async Task ProcessAsync_WithValidData_Succeeds()
 
 ---
 
-**Dernière mise à jour**: Décembre 2024  
+**Last Updated**: December 2024  
 **Version**: 1.0.0

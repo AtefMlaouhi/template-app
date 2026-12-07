@@ -1,7 +1,7 @@
 namespace Egma.Technical.Jobs.MemoryManagement;
 
 /// <summary>
-/// Statistiques de mémoire du processus.
+/// Process memory statistics.
 /// </summary>
 public class MemoryStatistics
 {

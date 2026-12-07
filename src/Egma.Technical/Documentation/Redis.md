@@ -1,8 +1,8 @@
 # 🔴 Redis Cache
 
-## 📌 Vue d'ensemble
+## 📌 Overview
 
-Le module Redis fournit une solution de cache distribuée pour améliorer les performances de l'application. Il inclut une gestion automatique des connexions, des mécanismes de failover, et l'intégration avec les health checks.
+The Redis module provides a distributed cache solution to improve application performance. It includes automatic connection management, failover mechanisms, and integration with health checks.
 
 ## 🏗️ Architecture
 
@@ -38,38 +38,38 @@ graph TB
     style Redis fill:#50E3C2
 ```
 
-## 🔑 Composants Clés
+## 🔑 Key Components
 
 ### 1. **RedisService**
-Service principal pour interagir avec Redis.
+Main service for interacting with Redis.
 
 ```csharp
 public interface IRedisService
 {
-    // Récupérer une valeur en cache
+    // Retrieve a value from cache
     Task<T?> GetAsync<T>(string key, CancellationToken ct = default);
     
-    // Stocker une valeur en cache
+    // Store a value in cache
     Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, 
                      CancellationToken ct = default);
     
-    // Supprimer une clé
+    // Delete a key
     Task RemoveAsync(string key, CancellationToken ct = default);
     
-    // Vérifier l'existence d'une clé
+    // Check key existence
     Task<bool> ExistsAsync(string key, CancellationToken ct = default);
     
-    // Récupérer toutes les clés
+    // Get all keys
     Task<IEnumerable<string>> GetKeysAsync(string pattern, 
                                            CancellationToken ct = default);
     
-    // Obtenir la durée d'expiration
+    // Get expiration duration
     Task<TimeSpan?> GetExpirationAsync(string key, CancellationToken ct = default);
 }
 ```
 
 ### 2. **RedisConnectionOptions**
-Configuration de la connexion Redis.
+Redis connection configuration.
 
 ```csharp
 public class RedisConnectionOptions
@@ -83,17 +83,17 @@ public class RedisConnectionOptions
 ```
 
 ### 3. **RedisHealthCheck**
-Vérifie la santé de la connexion Redis (voir [HealthChecks.md](./HealthChecks.md)).
+Verifies Redis connection health (see [HealthChecks.md](./HealthChecks.md)).
 
 ## 🚀 Configuration
 
-### Dans Program.cs
+### In Program.cs
 
 ```csharp
-// Enregistrer Redis
+// Register Redis
 builder.Services.AddRedis(builder.Configuration);
 
-// Ou avec configuration personnalisée
+// Or with custom configuration
 builder.Services.AddRedis(options =>
 {
     options.Enabled = true;
@@ -122,7 +122,7 @@ builder.Services.AddRedis(options =>
 }
 ```
 
-### appsettings.Localhost.secrets.json (Développement)
+### appsettings.Localhost.secrets.json (Development)
 
 ```json
 {
@@ -132,9 +132,9 @@ builder.Services.AddRedis(options =>
 }
 ```
 
-## 💡 Exemples d'Utilisation
+## 💡 Usage Examples
 
-### 1. Mise en Cache Simple
+### 1. Simple Caching
 
 ```csharp
 public class UserService
@@ -150,15 +150,15 @@ public class UserService
     
     public async Task<User> GetUserAsync(string userId, CancellationToken ct)
     {
-        // Essayer de récupérer du cache
+        // Try to get from cache
         var cachedUser = await _redisService.GetAsync<User>($"user:{userId}", ct);
         if (cachedUser != null)
             return cachedUser;
         
-        // Récupérer de la base de données
+        // Get from database
         var user = await _userRepository.GetByIdAsync(userId, ct);
         
-        // Stocker en cache (1 heure)
+        // Store in cache (1 hour)
         if (user != null)
         {
             await _redisService.SetAsync(
@@ -173,7 +173,7 @@ public class UserService
 }
 ```
 
-### 2. Cache avec Invalidation
+### 2. Cache with Invalidation
 
 ```csharp
 public class UserUpdateService
@@ -183,13 +183,13 @@ public class UserUpdateService
     
     public async Task UpdateUserAsync(string userId, UserUpdateDto dto, CancellationToken ct)
     {
-        // Mettre à jour la base de données
+        // Update database
         var user = await _userRepository.UpdateAsync(userId, dto, ct);
         
-        // Invalider le cache
+        // Invalidate cache
         await _redisService.RemoveAsync($"user:{userId}", ct);
         
-        // Optionnel: Pré-remplir le cache avec la nouvelle valeur
+        // Optional: Pre-fill cache with new value
         await _redisService.SetAsync(
             $"user:{userId}",
             user,
@@ -201,7 +201,7 @@ public class UserUpdateService
 }
 ```
 
-### 3. Cache de Listes
+### 3. List Caching
 
 ```csharp
 public class ProductService
@@ -215,18 +215,18 @@ public class ProductService
     {
         var cacheKey = $"products:category:{category}";
         
-        // Vérifier le cache
+        // Check cache
         var cached = await _redisService.GetAsync<List<Product>>(cacheKey, ct);
         if (cached != null)
             return cached;
         
-        // Récupérer de la base de données
+        // Get from database
         var products = await _productRepository
             .GetByCategoryAsync(category, ct);
         
         var productList = products.ToList();
         
-        // Mettre en cache
+        // Store in cache
         await _redisService.SetAsync(
             cacheKey,
             productList,
@@ -238,7 +238,7 @@ public class ProductService
 }
 ```
 
-### 4. Nettoyage par Pattern
+### 4. Pattern-based Cleanup
 
 ```csharp
 public class CacheInvalidationService
@@ -247,10 +247,10 @@ public class CacheInvalidationService
     
     public async Task InvalidateCategoryAsync(string category, CancellationToken ct)
     {
-        // Récupérer toutes les clés correspondant au pattern
+        // Get all keys matching the pattern
         var keys = await _redisService.GetKeysAsync($"products:category:{category}:*", ct);
         
-        // Supprimer toutes les clés
+        // Delete all keys
         foreach (var key in keys)
         {
             await _redisService.RemoveAsync(key, ct);
@@ -259,7 +259,7 @@ public class CacheInvalidationService
 }
 ```
 
-### 5. Session Utilisateur en Cache
+### 5. User Session Caching
 
 ```csharp
 public class SessionService
@@ -286,22 +286,22 @@ public class SessionService
 }
 ```
 
-## 🎯 Stratégies de Mise en Cache
+## 🎯 Caching Strategies
 
 ### Cache-Aside Pattern (Lazy Loading)
 
 ```csharp
 public async Task<Data> GetDataAsync(string id, CancellationToken ct)
 {
-    // 1. Chercher en cache
+    // 1. Check cache
     var cached = await _redisService.GetAsync<Data>($"data:{id}", ct);
     if (cached != null)
         return cached;
     
-    // 2. Chercher en DB
+    // 2. Check DB
     var data = await _db.GetAsync(id, ct);
     
-    // 3. Remplir le cache
+    // 3. Fill cache
     await _redisService.SetAsync($"data:{id}", data, TimeSpan.FromHours(1), ct);
     
     return data;
@@ -313,10 +313,10 @@ public async Task<Data> GetDataAsync(string id, CancellationToken ct)
 ```csharp
 public async Task SaveDataAsync(string id, Data data, CancellationToken ct)
 {
-    // 1. Écrire en DB
+    // 1. Write to DB
     await _db.SaveAsync(id, data, ct);
     
-    // 2. Mettre à jour le cache
+    // 2. Update cache
     await _redisService.SetAsync($"data:{id}", data, TimeSpan.FromHours(1), ct);
 }
 ```
@@ -326,10 +326,10 @@ public async Task SaveDataAsync(string id, Data data, CancellationToken ct)
 ```csharp
 public async Task SaveDataAsync(string id, Data data, CancellationToken ct)
 {
-    // 1. Écrire en cache
+    // 1. Write to cache
     await _redisService.SetAsync($"data:{id}", data, TimeSpan.FromHours(1), ct);
     
-    // 2. Enqueuer la sauvegarde en DB (asynchrone)
+    // 2. Queue DB save (asynchronous)
     await _backgroundJobClient.EnqueueAsync<SaveDataJob>(
         x => x.ExecuteAsync(id, data, CancellationToken.None));
 }
@@ -337,7 +337,7 @@ public async Task SaveDataAsync(string id, Data data, CancellationToken ct)
 
 ## 📊 Telemetry
 
-### Métriques Disponibles
+### Available Metrics
 
 ```
 redis_cache_hits_total{operation="get"} 1234
@@ -363,70 +363,70 @@ redis_cache_duration_ms{operation="get"} 2.5
 }
 ```
 
-## ⚠️ Pièges Courants
+## ⚠️ Common Pitfalls
 
-| Piège | Solution |
+| Pitfall | Solution |
 |---|---|
-| ❌ Stockage de gros objets | ✅ Limiter à 1-5 MB, compresser si nécessaire |
-| ❌ Pas d'expiration (TTL) | ✅ Toujours définir un TTL par défaut |
-| ❌ Incohérence cache/DB | ✅ Implémenter une stratégie d'invalidation claire |
-| ❌ Pas de gestion d'erreur Redis | ✅ Utiliser abortConnect=false et graceful degradation |
-| ❌ Surcharger Redis | ✅ Monitorer la mémoire avec le health check |
+| ❌ Storing large objects | ✅ Limit to 1-5 MB, compress if needed |
+| ❌ No expiration (TTL) | ✅ Always set a default TTL |
+| ❌ Cache/DB inconsistency | ✅ Implement clear invalidation strategy |
+| ❌ No Redis error handling | ✅ Use abortConnect=false and graceful degradation |
+| ❌ Overloading Redis | ✅ Monitor memory with health check |
 
 ## 🧪 Tests
 
 ```bash
-# Tests Redis Health Checks
+# Redis Health Check tests
 dotnet test --filter "RedisHealthCheckTests"
 
-# Tous les tests
+# All tests
 dotnet test
 ```
 
 ## 🔧 Troubleshooting
 
-### Connexion Refusée
+### Connection Refused
 
 ```
 Error connecting right now. To allow this multiplexer to continue retrying 
 until it's able to connect, use abortConnect=false in your connection string
 ```
 
-**Solution**: Vérifier que Redis est en cours d'exécution et accessible.
+**Solution**: Verify that Redis is running and accessible.
 
 ```bash
-# Vérifier la connexion
+# Check connection
 redis-cli -h localhost -p 6382 -a admin PING
-# Résultat: PONG
+# Result: PONG
 ```
 
-### Timeout Santé
+### Health Check Timeout
 
 ```
 Redis health check timed out after 500ms
 ```
 
-**Solution**: Redis est probablement surchargé ou lent. Vérifier:
-- État de santé: `redis-cli INFO`
-- Mémoire utilisée: `redis-cli INFO memory`
-- Clients connectés: `redis-cli INFO clients`
+**Solution**: Redis is probably overloaded or slow. Check:
+- Health status: `redis-cli INFO`
+- Memory used: `redis-cli INFO memory`
+- Connected clients: `redis-cli INFO clients`
 
-### Dégradation des Performances
+### Performance Degradation
 
 **Solution**: 
-1. Monitorer les miss rate du cache
-2. Augmenter le TTL si approprié
-3. Vérifier la taille des valeurs en cache
-4. Utiliser la compression pour les gros objets
+1. Monitor cache miss rate
+2. Increase TTL if appropriate
+3. Check size of cached values
+4. Use compression for large objects
 
-## 🔗 Ressources Associées
+## 🔗 Associated Resources
 
 - [RedisService.cs](../Redis/RedisService.cs)
 - [RedisConnectionOptions.cs](../Redis/RedisConnectionOptions.cs)
 - [RedisHealthCheck.cs](../Health/RedisHealthCheck.cs)
 - [HealthChecks.md](./HealthChecks.md)
 
-## 📚 Références
+## 📚 References
 
 - [StackExchange.Redis Documentation](https://stackexchange.github.io/StackExchange.Redis/)
 - [Redis Documentation](https://redis.io/documentation)
@@ -434,5 +434,5 @@ Redis health check timed out after 500ms
 
 ---
 
-**Dernière mise à jour**: Décembre 2024  
+**Last Updated**: December 2024  
 **Version**: 1.0.0

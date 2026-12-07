@@ -1,8 +1,8 @@
 # 📊 Observability & Logging
 
-## 📌 Vue d'ensemble
+## 📌 Overview
 
-Le module Observability fournit une intégration complète avec OpenTelemetry, Serilog et Elasticsearch. Cela inclut le tracing distribué, le logging structuré, et les métriques.
+The Observability module provides complete integration with OpenTelemetry, Serilog, and Elasticsearch. This includes distributed tracing, structured logging, and metrics.
 
 ## 🏗️ Architecture
 
@@ -39,10 +39,10 @@ graph TB
     style Grafana fill:#BD10E0
 ```
 
-## 🔑 Composants Clés
+## 🔑 Key Components
 
 ### 1. **WebApplicationLogging**
-Configuration du logging Serilog.
+Serilog logging configuration.
 
 ```csharp
 public static class WebApplicationLogging
@@ -57,7 +57,7 @@ public static class WebApplicationLogging
 ```
 
 ### 2. **WebApplicationObservability**
-Configuration OpenTelemetry.
+OpenTelemetry configuration.
 
 ```csharp
 public static class WebApplicationObservability
@@ -72,33 +72,33 @@ public static class WebApplicationObservability
 ```
 
 ### 3. **LogEnricherMiddleware**
-Enrichit les logs avec le contexte de requête.
+Enriches logs with request context.
 
 ```csharp
 public class LogEnricherMiddleware
 {
-    // Ajoute la correlation ID, user ID, path, etc.
+    // Adds correlation ID, user ID, path, etc.
 }
 ```
 
 ## 🚀 Configuration
 
-### Dans Program.cs
+### In Program.cs
 
 ```csharp
-// Ajouter le logging
+// Add logging
 builder.AddWebApplicationLogging(builder.Configuration);
 
-// Ajouter l'observabilité
+// Add observability
 builder.AddWebApplicationObservability(builder.Configuration);
 
 var app = builder.Build();
 
-// Configurer le middleware
+// Configure middleware
 app.UseWebApplicationLogging();
 app.UseWebApplicationObservability();
 
-// Middleware d'enrichissement
+// Enrichment middleware
 app.UseLogEnricherMiddleware();
 
 app.Run();
@@ -147,9 +147,9 @@ app.Run();
 }
 ```
 
-## 💡 Exemples d'Utilisation
+## 💡 Usage Examples
 
-### 1. Logging Structuré
+### 1. Structured Logging
 
 ```csharp
 public class UserService
@@ -158,8 +158,8 @@ public class UserService
     
     public async Task<User> GetUserAsync(string userId, CancellationToken ct)
     {
-        // Log au démarrage
-        _logger.LogInformation("Récupération de l'utilisateur {UserId}", userId);
+        // Log at startup
+        _logger.LogInformation("Retrieving user {UserId}", userId);
         
         try
         {
@@ -167,12 +167,12 @@ public class UserService
             
             if (user == null)
             {
-                // Log d'avertissement
-                _logger.LogWarning("Utilisateur {UserId} non trouvé", userId);
+                // Log warning
+                _logger.LogWarning("User {UserId} not found", userId);
                 return null;
             }
             
-            _logger.LogDebug("Utilisateur {UserId} trouvé avec {PropertyCount} propriétés", 
+            _logger.LogDebug("User {UserId} found with {PropertyCount} properties", 
                 userId, 
                 typeof(User).GetProperties().Length);
             
@@ -180,19 +180,19 @@ public class UserService
         }
         catch (OperationCanceledException)
         {
-            _logger.LogWarning("Opération annulée pour l'utilisateur {UserId}", userId);
+            _logger.LogWarning("Operation canceled for user {UserId}", userId);
             throw;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Erreur lors de la récupération de l'utilisateur {UserId}", userId);
+            _logger.LogError(ex, "Error retrieving user {UserId}", userId);
             throw;
         }
     }
 }
 ```
 
-### 2. Tracing Distribué
+### 2. Distributed Tracing
 
 ```csharp
 public class OrderService
@@ -206,15 +206,15 @@ public class OrderService
         
         try
         {
-            // Ajouter des tags pour le tracing
+            // Add tags for tracing
             activity?.SetTag("order.customerId", dto.CustomerId);
             activity?.SetTag("order.total", dto.Total);
             
-            _logger.LogInformation("Création de commande pour {CustomerId}", dto.CustomerId);
+            _logger.LogInformation("Creating order for {CustomerId}", dto.CustomerId);
             
             var order = new Order { /* ... */ };
             
-            // Sous-opération
+            // Sub-operation
             using var saveActivity = _activitySource.StartActivity("SaveOrder");
             await _repository.SaveAsync(order, ct);
             
@@ -225,14 +225,14 @@ public class OrderService
         catch (Exception ex)
         {
             activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-            _logger.LogError(ex, "Erreur lors de la création de la commande");
+            _logger.LogError(ex, "Error creating order");
             throw;
         }
     }
 }
 ```
 
-### 3. Métriques Personnalisées
+### 3. Custom Metrics
 
 ```csharp
 public class OrderMetricsService
@@ -247,16 +247,16 @@ public class OrderMetricsService
         
         _orderCreatedCounter = meter.CreateCounter<int>(
             "orders.created.total",
-            description: "Nombre total de commandes créées");
+            description: "Total number of orders created");
         
         _orderTotalHistogram = meter.CreateHistogram<double>(
             "orders.total.histogram",
             unit: "$",
-            description: "Distribution des montants de commandes");
+            description: "Distribution of order amounts");
         
         _activeOrdersCounter = meter.CreateUpDownCounter<int>(
             "orders.active.count",
-            description: "Nombre de commandes actives");
+            description: "Number of active orders");
     }
     
     public void RecordOrderCreated(Order order)
@@ -273,7 +273,7 @@ public class OrderMetricsService
 }
 ```
 
-### 4. Logs Structurés avec Contexte
+### 4. Structured Logs with Context
 
 ```csharp
 public class OrderProcessingService
@@ -282,7 +282,7 @@ public class OrderProcessingService
     
     public async Task ProcessOrderAsync(string orderId, CancellationToken ct)
     {
-        // Enrichir le contexte de log
+        // Enrich log context
         using (_logger.BeginScope(new Dictionary<string, object>
         {
             { "OrderId", orderId },
@@ -290,18 +290,18 @@ public class OrderProcessingService
             { "OperationId", Guid.NewGuid() }
         }))
         {
-            // Ces propriétés seront incluses dans tous les logs de ce scope
-            _logger.LogInformation("Début du traitement");
+            // These properties will be included in all logs from this scope
+            _logger.LogInformation("Processing started");
             
             try
             {
                 await _repository.UpdateAsync(orderId, ct);
                 
-                _logger.LogInformation("Traitement complété avec succès");
+                _logger.LogInformation("Processing completed successfully");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Erreur lors du traitement");
+                _logger.LogError(ex, "Error processing");
                 throw;
             }
         }
@@ -335,7 +335,7 @@ public class DatabaseQueryMonitor
             if (sw.ElapsedMilliseconds > 500)
             {
                 _logger.LogWarning(
-                    "Requête lente détectée: {QueryName} en {Duration}ms",
+                    "Slow query detected: {QueryName} in {Duration}ms",
                     queryName,
                     sw.ElapsedMilliseconds);
                 
@@ -350,7 +350,7 @@ public class DatabaseQueryMonitor
             sw.Stop();
             activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
             
-            _logger.LogError(ex, "Erreur lors de la requête {QueryName} après {Duration}ms",
+            _logger.LogError(ex, "Error running query {QueryName} after {Duration}ms",
                 queryName,
                 sw.ElapsedMilliseconds);
             
@@ -360,52 +360,52 @@ public class DatabaseQueryMonitor
 }
 ```
 
-## 📊 Niveaux de Logging
+## 📊 Logging Levels
 
-| Niveau | Utilisation | Exemple |
+| Level | Usage | Example |
 |---|---|---|
-| **Fatal** | Erreur critique | Pas de base de données |
-| **Error** | Erreur | Validation échouée |
-| **Warning** | Avertissement | Cache miss, retry |
-| **Information** | Événement normal | Utilisateur créé |
-| **Debug** | Diagnostic | Valeurs des variables |
-| **Verbose** | Très détaillé | Chaque étape |
+| **Fatal** | Critical error | No database |
+| **Error** | Error | Validation failed |
+| **Warning** | Warning | Cache miss, retry |
+| **Information** | Normal event | User created |
+| **Debug** | Diagnostic | Variable values |
+| **Verbose** | Very detailed | Each step |
 
-## 🎯 Stratégies de Logging
+## 🎯 Logging Strategies
 
-### Pas Trop, Pas Trop Peu
+### Not Too Much, Not Too Little
 
 ```csharp
-// ❌ Trop de logs
-_logger.LogDebug("Entrée de la méthode");
+// ❌ Too many logs
+_logger.LogDebug("Method entry");
 _logger.LogDebug($"user = {user}");
 _logger.LogDebug($"result = {result}");
-_logger.LogDebug("Sortie de la méthode");
+_logger.LogDebug("Method exit");
 
-// ✅ Logs pertinents
-_logger.LogInformation("Utilisateur {UserId} créé", user.Id);
-_logger.LogWarning("Validation échouée pour {UserId}: {Reason}", user.Id, reason);
+// ✅ Relevant logs
+_logger.LogInformation("User {UserId} created", user.Id);
+_logger.LogWarning("Validation failed for {UserId}: {Reason}", user.Id, reason);
 ```
 
 ### Context-Aware Logging
 
 ```csharp
-// Utiliser des scopes pour enrichir le contexte
+// Use scopes to enrich context
 using (_logger.BeginScope(new[] { 
     new KeyValuePair<string, object>("RequestId", httpContext.TraceIdentifier),
     new KeyValuePair<string, object>("UserId", currentUser.Id)
 }))
 {
-    // Les logs de ce scope incluront RequestId et UserId
+    // Logs from this scope will include RequestId and UserId
 }
 ```
 
 ## 📈 Kibana Queries
 
-Quelques requêtes utiles pour Kibana/Elasticsearch:
+Some useful queries for Kibana/Elasticsearch:
 
 ```json
-// Erreurs des dernières 24h
+// Errors from last 24h
 {
   "query": {
     "bool": {
@@ -417,7 +417,7 @@ Quelques requêtes utiles pour Kibana/Elasticsearch:
   }
 }
 
-// Requêtes lentes
+// Slow queries
 {
   "query": {
     "range": {
@@ -426,7 +426,7 @@ Quelques requêtes utiles pour Kibana/Elasticsearch:
   }
 }
 
-// Logs d'un utilisateur spécifique
+// Logs of a specific user
 {
   "query": {
     "term": { "userId.keyword": "user-123" }
@@ -451,20 +451,20 @@ public async Task CreateOrder_LogsCorrectly()
     loggerMock.Verify(x => x.Log(
         LogLevel.Information,
         It.IsAny<EventId>(),
-        It.Is<It.IsAnyType>((v, t) => v.ToString().Contains("Création de commande")),
+        It.Is<It.IsAnyType>((v, t) => v.ToString().Contains("Creating order")),
         It.IsAny<Exception>(),
         It.IsAny<Func<It.IsAnyType, Exception, string>>()),
         Times.Once);
 }
 ```
 
-## 🔗 Ressources Associées
+## 🔗 Associated Resources
 
 - [WebApplicationLogging.cs](../Logging/WebApplicationLogging.cs)
 - [WebApplicationObservability.cs](../Observability/WebApplicationObservability.cs)
 - [LogEnricherMiddleware.cs](../Middlewares/LogEnricherMiddleware.cs)
 
-## 📚 Références
+## 📚 References
 
 - [Serilog Documentation](https://serilog.net/)
 - [OpenTelemetry Documentation](https://opentelemetry.io/)
@@ -473,5 +473,5 @@ public async Task CreateOrder_LogsCorrectly()
 
 ---
 
-**Dernière mise à jour**: Décembre 2024  
+**Last Updated**: December 2024  
 **Version**: 1.0.0

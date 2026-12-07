@@ -1,8 +1,8 @@
 # 📨 Messaging & Events
 
-## 📌 Vue d'ensemble
+## 📌 Overview
 
-Le module Messaging fournit une solution complète de messagerie distribuée avec MassTransit, outbox pattern, et archivage. Cela garantit la livraison fiable des messages et la traçabilité complète.
+The Messaging module provides a complete distributed messaging solution with MassTransit, outbox pattern, and archiving. This ensures reliable message delivery and complete traceability.
 
 ## 🏗️ Architecture
 
@@ -42,10 +42,10 @@ graph TB
     style Consumer fill:#50E3C2
 ```
 
-## 🔑 Composants Clés
+## 🔑 Key Components
 
 ### 1. **MassTransitIntegrationEventPublisher**
-Publie les événements d'intégration via MassTransit.
+Publishes integration events via MassTransit.
 
 ```csharp
 public interface IIntegrationEventPublisher
@@ -56,7 +56,7 @@ public interface IIntegrationEventPublisher
 ```
 
 ### 2. **OutboxArchive**
-Archive les messages du outbox après traitement.
+Archives outbox messages after processing.
 
 ```csharp
 public class OutboxArchive
@@ -71,7 +71,7 @@ public class OutboxArchive
 ```
 
 ### 3. **OutboxArchiveGuard**
-Protège l'intégrité des archives.
+Protects archive integrity.
 
 ```csharp
 public class OutboxArchiveGuard
@@ -81,7 +81,7 @@ public class OutboxArchiveGuard
 ```
 
 ### 4. **OutboxReplayService**
-Rejeu des messages en cas d'erreur.
+Replays messages in case of error.
 
 ```csharp
 public class OutboxReplayService
@@ -93,13 +93,13 @@ public class OutboxReplayService
 
 ## 🚀 Configuration
 
-### Dans Program.cs
+### In Program.cs
 
 ```csharp
-// Configurer MassTransit
+// Configure MassTransit
 builder.Services.AddMassTransit(x =>
 {
-    // Enregistrer les consumers
+    // Register consumers
     x.AddConsumersFromNamespaceContaining<OrderCreatedEventHandler>();
     
     x.UsingRabbitMq((context, cfg) =>
@@ -110,7 +110,7 @@ builder.Services.AddMassTransit(x =>
             h.Password(configuration["RabbitMQ:Password"]);
         });
         
-        // Configurer les endpoints
+        // Configure endpoints
         cfg.ReceiveEndpoint("order-service", e =>
         {
             e.ConfigureConsumers(context);
@@ -119,7 +119,7 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
-// Enregistrer les services d'outbox
+// Register outbox services
 builder.Services.AddScoped<IIntegrationEventPublisher, MassTransitIntegrationEventPublisher>();
 builder.Services.AddScoped<OutboxArchive>();
 builder.Services.AddScoped<OutboxArchiveGuard>();
@@ -145,9 +145,9 @@ builder.Services.AddScoped<OutboxReplayService>();
 }
 ```
 
-## 💡 Exemples d'Utilisation
+## 💡 Usage Examples
 
-### 1. Publier un Événement
+### 1. Publish an Event
 
 ```csharp
 public class OrderService
@@ -157,7 +157,7 @@ public class OrderService
     
     public async Task CreateOrderAsync(CreateOrderDto dto, CancellationToken ct)
     {
-        // Créer la commande
+        // Create the order
         var order = new Order
         {
             CustomerId = dto.CustomerId,
@@ -165,10 +165,10 @@ public class OrderService
             Total = dto.Items.Sum(i => i.Price * i.Quantity)
         };
         
-        // Sauvegarder en base de données
+        // Save to database
         await _orderRepository.AddAsync(order, ct);
         
-        // Publier l'événement
+        // Publish the event
         var @event = new OrderCreatedEvent
         {
             OrderId = order.Id,
@@ -182,7 +182,7 @@ public class OrderService
 }
 ```
 
-### 2. Consommer un Événement
+### 2. Consume an Event
 
 ```csharp
 public class OrderCreatedEventHandler : IConsumer<OrderCreatedEvent>
@@ -194,17 +194,17 @@ public class OrderCreatedEventHandler : IConsumer<OrderCreatedEvent>
     {
         var @event = context.Message;
         
-        _logger.LogInformation("Traitement de OrderCreatedEvent pour la commande {OrderId}", @event.OrderId);
+        _logger.LogInformation("Processing OrderCreatedEvent for order {OrderId}", @event.OrderId);
         
         try
         {
-            // Envoyer une notification au client
+            // Send notification to customer
             await _notificationService.SendOrderConfirmationAsync(
                 @event.CustomerId,
                 @event.OrderId,
                 context.CancellationToken);
             
-            // Optionnel: Publier un événement de suivi
+            // Optional: Publish a follow-up event
             await context.Publish(new OrderConfirmedEvent
             {
                 OrderId = @event.OrderId,
@@ -213,14 +213,14 @@ public class OrderCreatedEventHandler : IConsumer<OrderCreatedEvent>
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Erreur lors du traitement de OrderCreatedEvent");
+            _logger.LogError(ex, "Error processing OrderCreatedEvent");
             throw;
         }
     }
 }
 ```
 
-### 3. Outbox Pattern (Transactionnel)
+### 3. Outbox Pattern (Transactional)
 
 ```csharp
 public class OrderWithOutboxService
@@ -234,11 +234,11 @@ public class OrderWithOutboxService
         
         try
         {
-            // 1. Créer la commande
+            // 1. Create the order
             var order = new Order { /* ... */ };
             _dbContext.Orders.Add(order);
             
-            // 2. Ajouter l'événement au outbox (même transaction)
+            // 2. Add the event to outbox (same transaction)
             var @event = new OrderCreatedEvent { OrderId = order.Id, /* ... */ };
             _dbContext.OutboxMessages.Add(new OutboxMessage
             {
@@ -247,11 +247,11 @@ public class OrderWithOutboxService
                 CreatedAt = DateTime.UtcNow
             });
             
-            // 3. Valider la transaction
+            // 3. Validate the transaction
             await _dbContext.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             
-            // 4. Publier l'événement (en arrière-plan)
+            // 4. Publish the event (in background)
             await _eventPublisher.PublishAsync(@event, ct);
         }
         catch
@@ -263,7 +263,7 @@ public class OrderWithOutboxService
 }
 ```
 
-### 4. Replay de Messages
+### 4. Message Replay
 
 ```csharp
 public class OutboxMaintenanceService : BackgroundService
@@ -281,16 +281,16 @@ public class OutboxMaintenanceService : BackgroundService
                 {
                     var replayService = scope.ServiceProvider.GetRequiredService<OutboxReplayService>();
                     
-                    // Rejuer les messages échoués
+                    // Replay failed messages
                     await replayService.ReplayFailedMessagesAsync(stoppingToken);
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Erreur lors du replay des messages");
+                _logger.LogError(ex, "Error replaying messages");
             }
             
-            // Attendre 5 minutes avant la prochaine tentative
+            // Wait 5 minutes before next attempt
             await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
         }
     }
@@ -378,7 +378,7 @@ sequenceDiagram
 }
 ```
 
-## 🎯 Stratégies de Résilience
+## 🎯 Resilience Strategies
 
 ### 1. Circuit Breaker
 
@@ -406,32 +406,32 @@ var retryPolicy = Policy
             TimeSpan.FromSeconds(Math.Pow(2, attempt)));
 ```
 
-## ⚠️ Pièges Courants
+## ⚠️ Common Pitfalls
 
-| Piège | Solution |
+| Pitfall | Solution |
 |---|---|
-| ❌ Pas de transaction DB-Outbox | ✅ Utiliser le Outbox Pattern |
-| ❌ Perte de messages | ✅ Implémenter le replay des messages |
-| ❌ Dupliquation des traitements | ✅ Implémenter l'idempotence |
-| ❌ Pas de tracing | ✅ Utiliser CorrelationId dans tous les événements |
+| ❌ No DB-Outbox transaction | ✅ Use Outbox Pattern |
+| ❌ Message loss | ✅ Implement message replay |
+| ❌ Duplicate processing | ✅ Implement idempotence |
+| ❌ No tracing | ✅ Use CorrelationId in all events |
 
 ## 🧪 Tests
 
 ```bash
-# Tests de messaging
+# Messaging tests
 dotnet test --filter "MessagingTests"
 
-# Tests Saga
+# Saga tests
 dotnet test --filter "SagaTests"
 ```
 
-## 🔗 Ressources Associées
+## 🔗 Associated Resources
 
 - [MassTransitIntegrationEventPublisher.cs](../Messaging/MassTransitIntegrationEventPublisher.cs)
 - [OutboxArchive.cs](../Messaging/OutboxArchive.cs)
 - [OutboxReplayService.cs](../Messaging/OutboxReplayService.cs)
 
-## 📚 Références
+## 📚 References
 
 - [MassTransit Documentation](https://masstransit.io/)
 - [RabbitMQ Documentation](https://www.rabbitmq.com/documentation.html)
@@ -439,5 +439,5 @@ dotnet test --filter "SagaTests"
 
 ---
 
-**Dernière mise à jour**: Décembre 2024  
+**Last Updated**: December 2024  
 **Version**: 1.0.0

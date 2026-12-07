@@ -1,132 +1,132 @@
 # 📚 Documentation Index
 
-Bienvenue dans la documentation complète du projet **Egma.Technical**. Cette section vous guide à travers toutes les fonctionnalités disponibles.
+Welcome to the complete documentation for the **Egma.Technical** project. This section guides you through all available features.
 
-## 🗂️ Structure de la Documentation
+## 🗂️ Documentation Structure
 
 ```
 Documentation/
-├── INDEX.md (ce fichier)
-├── Authorization.md        🔐 Authentification & Autorisation
-├── HealthChecks.md         ❤️ Vérification de santé
-├── Redis.md                🔴 Cache Redis
-├── Database.md             🗄️ Base de données & Intercepteurs
-├── Messaging.md            📨 Messagerie distribuée
-├── BackgroundJobs.md       ⏰ Tâches planifiées
+├── INDEX.md (this file)
+├── Authorization.md        🔐 Authentication & Authorization
+├── HealthChecks.md         ❤️ Health Checks
+├── Redis.md                🔴 Redis Cache
+├── Database.md             🗄️ Database & Interceptors
+├── Messaging.md            📨 Distributed Messaging
+├── BackgroundJobs.md       ⏰ Scheduled Jobs
 ├── Observability.md        📊 Logging & Tracing
-├── Correlation.md          🔗 Traçabilité distribuée
-└── ExceptionHandling.md    ⚠️ Gestion des exceptions
+├── Correlation.md          🔗 Distributed Tracing
+└── ExceptionHandling.md    ⚠️ Exception Handling
 ```
 
-## 🚀 Guide de Démarrage Rapide
+## 🚀 Quick Start Guide
 
-Nouveau dans Egma.Technical? Commencez ici:
+New to Egma.Technical? Start here:
 
-1. **[Lire le README](../README.md)** - Vue d'ensemble générale
-2. **[Configurer le projet](#configuration-de-base)** - Setup initial
-3. **[Consulter les guides fonctionnalités](#guides-par-fonctionnalité)** - Approfondir
-4. **[Exécuter les tests](#testing)** - Valider votre setup
+1. **[Read the README](../README.md)** - General overview
+2. **[Configure the project](#basic-configuration)** - Initial setup
+3. **[Explore the feature guides](#feature-guides)** - Learn more
+4. **[Run the tests](#testing)** - Validate your setup
 
-## 📖 Guides par Fonctionnalité
+## 📖 Feature Guides
 
-### 🔐 Sécurité & Authentification
+### 🔐 Security & Authentication
 - **[Authorization.md](./Authorization.md)**
-  - Authentification OAuth2/OIDC
+  - OAuth2/OIDC authentication
   - Authorization policies
-  - Gestion des rôles et permissions
-  - Tracing des accès
+  - Role and permission management
+  - Access tracing
   
-  **Cas d'usage**: Protéger vos endpoints, vérifier les permissions, gérer les rôles.
+  **Use cases**: Protect your endpoints, verify permissions, and manage roles.
 
-### ❤️ Monitoring & Résilience
+### ❤️ Monitoring & Resilience
 - **[HealthChecks.md](./HealthChecks.md)**
-  - Vérification de santé de l'application
+  - Application health checks
   - Endpoints: `/q/healthy`, `/q/ready`, `/q/live`
-  - Intégration Kubernetes
-  - Health checks personnalisés
+  - Kubernetes integration
+  - Custom health checks
   
-  **Cas d'usage**: Monitorer vos services, détecter les pannes, liveness probes.
+  **Use cases**: Monitor your services, detect failures, and configure liveness probes.
 
 - **[Redis.md](./Redis.md)**
-  - Cache distribué
-  - Patterns de mise en cache
-  - Stratégies d'invalidation
+  - Distributed caching
+  - Caching patterns
+  - Invalidation strategies
   
-  **Cas d'usage**: Accélérer vos requêtes, réduire la charge DB.
+  **Use cases**: Speed up your requests and reduce database load.
 
-### 🗄️ Persistance
+### 🗄️ Persistence
 - **[Database.md](./Database.md)**
   - Entity Framework Core
-  - Intercepteurs de performance
+  - Performance interceptors
   - Transactions
-  - Optimisation des requêtes
+  - Query optimization
   
-  **Cas d'usage**: Accéder à la DB, monitorer les performances, auditer.
+  **Use cases**: Access the database, monitor performance, and audit activity.
 
 ### 📨 Communication
 - **[Messaging.md](./Messaging.md)**
   - MassTransit
   - Outbox pattern
   - Saga pattern
-  - Replay de messages
+  - Message replay
   
-  **Cas d'usage**: Découpler les services, événements distribuées, workflows.
+  **Use cases**: Decouple services, distribute events, and coordinate workflows.
 
 - **[Correlation.md](./Correlation.md)**
-  - Traçabilité distribuée
-  - Propagation de contexte
+  - Distributed tracing
+  - Context propagation
   - W3C Trace Context
   
-  **Cas d'usage**: Tracer une requête à travers tous les services.
+  **Use cases**: Trace a request across all services.
 
-### ⏰ Tâches Asynchrones
+### ⏰ Asynchronous Tasks
 - **[BackgroundJobs.md](./BackgroundJobs.md)**
   - Hangfire
-  - Jobs planifiés
-  - Retry & failover
-  - Dashboard web
+  - Scheduled jobs
+  - Retries and failover
+  - Web dashboard
   
-  **Cas d'usage**: Envoyer des emails, générer rapports, cleanup asynchrone.
+  **Use cases**: Send emails, generate reports, and perform asynchronous cleanup.
 
-### 📊 Observabilité
+### 📊 Observability
 - **[Observability.md](./Observability.md)**
   - Serilog & Elasticsearch
   - OpenTelemetry
   - Jaeger tracing
-  - Métriques Prometheus
+  - Prometheus metrics
   
-  **Cas d'usage**: Logger, tracer, monitorer les performances.
+  **Use cases**: Log, trace, and monitor performance.
 
-### ⚠️ Gestion d'Erreurs
+### ⚠️ Error Handling
 - **[ExceptionHandling.md](./ExceptionHandling.md)**
   - Global exception handler
   - Problem details
-  - Exceptions personnalisées
+  - Custom exceptions
   - HTTP status codes
   
-  **Cas d'usage**: Gérer les erreurs, retourner des réponses cohérentes.
+  **Use cases**: Handle errors and return consistent responses.
 
-## ⚙️ Configuration de Base
+## ⚙️ Basic Configuration
 
-### 1. Créer un Nouveau Projet
+### 1. Create a New Project
 
 ```bash
-# Créer une API ASP.NET Core
+# Create an ASP.NET Core API
 dotnet new webapi -n MyApp
 
-# Ajouter Egma.Technical
+# Add Egma.Technical
 dotnet add package Egma.Technical
 ```
 
-### 2. Configurer Program.cs
+### 2. Configure Program.cs
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-// ✅ Ajouter tous les services Egma.Technical
+// ✅ Add all Egma.Technical services
 builder.Services.AddEgmaTechnical(builder.Configuration);
 
-// ✅ Ou ajouter individuellement
+// ✅ Or add them individually
 builder.Services.AddLogging();                              // Logging
 builder.Services.AddAuthorization();                        // Authorization
 builder.Services.AddRedis(builder.Configuration);           // Redis
@@ -136,10 +136,10 @@ builder.Services.AddHangfireServices(builder.Configuration); // Background Jobs
 
 var app = builder.Build();
 
-// ✅ Configurer les middlewares
+// ✅ Configure the middleware
 app.UseEgmaTechnical();
 
-// ✅ Ou configurer individuellement
+// ✅ Or configure them individually
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseHealthChecks("/q/healthy");
@@ -147,7 +147,7 @@ app.UseHealthChecks("/q/healthy");
 app.Run();
 ```
 
-### 3. Configurer appsettings.json
+### 3. Configure appsettings.json
 
 ```json
 {
@@ -182,28 +182,28 @@ app.Run();
 
 ## 🧪 Testing
 
-### Exécuter les Tests
+### Run the Tests
 
 ```bash
-# Tous les tests
+# All tests
 dotnet test
 
-# Tests spécifiques
+# Specific tests
 dotnet test --filter "CategoryName"
 
-# Tests Redis
+# Redis tests
 dotnet test --filter "RedisHealthCheckTests"
 
-# Mode verbose
+# Verbose mode
 dotnet test -v normal
 
-# Avec coverage
+# With coverage
 dotnet test /p:CollectCoverage=true
 ```
 
-### Tests par Fonctionnalité
+### Tests by Feature
 
-| Fonctionnalité | Commande |
+| Feature | Command |
 |---|---|
 | Authorization | `dotnet test --filter "AuthorizationTests"` |
 | Health Checks | `dotnet test --filter "HealthCheckTests"` |
@@ -212,20 +212,20 @@ dotnet test /p:CollectCoverage=true
 | Messaging | `dotnet test --filter "MessagingTests"` |
 | Background Jobs | `dotnet test --filter "JobTests"` |
 
-## 🔥 Cas d'Usage Courants
+## 🔥 Common Use Cases
 
-### Protéger une Endpoint
+### Protect an Endpoint
 
 ```csharp
-// Voir: Authorization.md
+// See: Authorization.md
 [Authorize(Policy = "AdminOnly")]
 public IActionResult AdminAction() { }
 ```
 
-### Mettre en Cache une Valeur
+### Cache a Value
 
 ```csharp
-// Voir: Redis.md
+// See: Redis.md
 var cached = await _redisService.GetAsync<User>("user:123");
 if (cached == null)
 {
@@ -234,36 +234,36 @@ if (cached == null)
 }
 ```
 
-### Vérifier la Santé de l'App
+### Check the App's Health
 
 ```bash
-# Voir: HealthChecks.md
+# See: HealthChecks.md
 curl http://localhost:5000/q/healthy
 ```
 
-### Publier un Événement
+### Publish an Event
 
 ```csharp
-// Voir: Messaging.md
+// See: Messaging.md
 await _eventPublisher.PublishAsync(new OrderCreatedEvent { /* ... */ });
 ```
 
-### Enqueuer une Tâche de Fond
+### Enqueue a Background Job
 
 ```csharp
-// Voir: BackgroundJobs.md
+// See: BackgroundJobs.md
 _backgroundJobClient.Enqueue<EmailSender>(x => 
     x.SendAsync("user@example.com", "Subject", "Body", CancellationToken.None));
 ```
 
-### Tracer une Requête
+### Trace a Request
 
 ```bash
-# Voir: Correlation.md et Observability.md
+# See: Correlation.md and Observability.md
 curl -H "X-Correlation-ID: my-trace-id" http://localhost:5000/api/users
 ```
 
-## 📊 Architecture Générale
+## 📊 Overall Architecture
 
 ```mermaid
 graph TB
@@ -306,50 +306,50 @@ graph TB
     style Hangfire fill:#50E3C2
 ```
 
-## 🎓 Niveaux d'Apprentissage
+## 🎓 Learning Paths
 
-### Débutant
-1. Lire le [README](../README.md)
-2. Configuration de base
-3. Health Checks simples
-4. Logging basique
+### Beginner
+1. Read the [README](../README.md)
+2. Basic configuration
+3. Simple health checks
+4. Basic logging
 
-### Intermédiaire
-1. Authorization & Roles
+### Intermediate
+1. Authorization & roles
 2. Redis caching
-3. Background jobs simples
+3. Simple background jobs
 4. Exception handling
 
-### Avancé
+### Advanced
 1. Messaging & Saga pattern
-2. Tracing distribué
+2. Distributed tracing
 3. Performance tuning
-4. Architecture microservices
+4. Microservices architecture
 
 ## 🤔 FAQ
 
-### Q: Où stocker les secrets?
-**A**: Dans `appsettings.{Environment}.secrets.json` (git-ignoré)
+### Q: Where should I store secrets?
+**A**: In `appsettings.{Environment}.secrets.json` (ignored by Git)
 
-### Q: Comment monitorer les performances?
-**A**: Elasticsearch + Kibana pour les logs, Jaeger pour le tracing
+### Q: How can I monitor performance?
+**A**: Use Elasticsearch + Kibana for logs and Jaeger for tracing.
 
-### Q: Dois-je utiliser Redis?
-**A**: Optionnel, mais recommandé pour les performances. Peut être désactivé.
+### Q: Do I need to use Redis?
+**A**: It is optional, but recommended for performance. It can be disabled.
 
-### Q: Comment scaling l'application?
-**A**: Health checks pour le load balancing, messaging pour découpler.
+### Q: How do I scale the application?
+**A**: Use health checks for load balancing and messaging to decouple services.
 
-### Q: Comment tester?
-**A**: XUnit + NSubstitute, tests unitaires avec mocks
+### Q: How do I test?
+**A**: Use xUnit + NSubstitute for unit tests with mocks.
 
-## 📞 Support & Ressources
+## 📞 Support & Resources
 
 ### Documentation
-- [Documentation Officielle](../README.md)
+- [Official Documentation](../README.md)
 - [Test Coverage Report](../../docs/REDIS_HEALTH_CHECK_TESTS.md)
 
-### Dépendances
+### Dependencies
 - [StackExchange.Redis](https://stackexchange.github.io/StackExchange.Redis/)
 - [MassTransit](https://masstransit.io/)
 - [Entity Framework Core](https://learn.microsoft.com/en-us/ef/core/)
@@ -357,41 +357,41 @@ graph TB
 - [OpenTelemetry](https://opentelemetry.io/)
 - [Hangfire](https://www.hangfire.io/)
 
-### Communauté
+### Community
 - GitHub Issues
 - GitHub Discussions
 - Stack Overflow tag: `egma-technical`
 
-## 🚀 Prochaines Étapes
+## 🚀 Next Steps
 
-1. ✅ Lire cette documentation
-2. ✅ Cloner le projet de démarrage
-3. ✅ Configurer votre environnement
-4. ✅ Exécuter les tests
-5. ✅ Démarrer votre première API
-6. ✅ Implémenter vos fonctionnalités
+1. ✅ Read this documentation
+2. ✅ Clone the starter project
+3. ✅ Configure your environment
+4. ✅ Run the tests
+5. ✅ Start your first API
+6. ✅ Implement your features
 
-## 📋 Checklist de Production
+## 📋 Production Checklist
 
-Avant de déployer en production:
+Before deploying to production:
 
-- [ ] Authentification configurée (OAuth2/OIDC)
-- [ ] Health checks implémentés
-- [ ] Logging centralisé (Elasticsearch)
-- [ ] Monitoring en place (Prometheus/Grafana)
-- [ ] Tracing distribué activé (Jaeger)
-- [ ] Gestion d'exceptions cohérente
-- [ ] Rate limiting configuré
-- [ ] CORS configuré
-- [ ] Secrets gérés correctement
-- [ ] Tests > 80% coverage
-- [ ] Documentation à jour
-- [ ] Load testing validé
+- [ ] Authentication configured (OAuth2/OIDC)
+- [ ] Health checks implemented
+- [ ] Centralized logging (Elasticsearch)
+- [ ] Monitoring in place (Prometheus/Grafana)
+- [ ] Distributed tracing enabled (Jaeger)
+- [ ] Consistent exception handling
+- [ ] Rate limiting configured
+- [ ] CORS configured
+- [ ] Secrets managed correctly
+- [ ] Test coverage > 80%
+- [ ] Documentation up to date
+- [ ] Load testing validated
 
 ---
 
-**Dernière mise à jour**: Décembre 2024  
+**Last updated**: December 2024  
 **Version**: 1.0.0  
-**Statut**: ✅ Production Ready
+**Status**: ✅ Production Ready
 
-**[◀ Retour au README](../README.md)**
+**[◀ Back to README](../README.md)**

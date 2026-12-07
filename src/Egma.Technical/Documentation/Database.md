@@ -1,8 +1,8 @@
 # 🗄️ Database
 
-## 📌 Vue d'ensemble
+## 📌 Overview
 
-Le module Database fournit une couche d'intégration Entity Framework Core avec interception, logging des performances, et audit automatique. Les intercepteurs capturent chaque opération pour monitoring et diagnostic.
+The Database module provides an Entity Framework Core integration layer with interception, performance logging, and automatic auditing. Interceptors capture each operation for monitoring and diagnostics.
 
 ## 🏗️ Architecture
 
@@ -14,8 +14,8 @@ graph TB
     SaveInterceptor["PersistenceSaveChangesInterceptor"]
     PerformanceInterceptor["DatabaseCommandPerformanceInterceptor"]
     
-    Command["Commande SQL"]
-    DB["Base de Données"]
+    Command["SQL Command"]
+    DB["Database"]
     
     Telemetry["Telemetry"]
     Logging["Logging"]
@@ -40,21 +40,21 @@ graph TB
     style Logging fill:#BD10E0
 ```
 
-## 🔑 Composants Clés
+## 🔑 Key Components
 
 ### 1. **PersistenceSaveChangesInterceptor**
-Intercepteur pour SaveChanges et SaveChangesAsync.
+Interceptor for SaveChanges and SaveChangesAsync.
 
 ```csharp
 public class PersistenceSaveChangesInterceptor : SaveChangesInterceptor
 {
-    // Exécuté avant SaveChanges
+    // Executed before SaveChanges
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,
         CancellationToken cancellationToken = default);
     
-    // Exécuté après SaveChanges
+    // Executed after SaveChanges
     public override ValueTask<int> SavedChangesAsync(
         SaveChangesCompletedEventData eventData,
         int result,
@@ -63,19 +63,19 @@ public class PersistenceSaveChangesInterceptor : SaveChangesInterceptor
 ```
 
 ### 2. **DatabaseCommandPerformanceInterceptor**
-Intercepteur pour les commandes SQL avec monitoring de performance.
+Interceptor for SQL commands with performance monitoring.
 
 ```csharp
 public class DatabaseCommandPerformanceInterceptor : DbCommandInterceptor
 {
-    // Exécuté avant la commande SQL
+    // Executed before SQL command
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
         DbCommand command,
         CommandEventData eventData,
         InterceptionResult<DbDataReader> result,
         CancellationToken cancellationToken = default);
     
-    // Exécuté après la commande SQL
+    // Executed after SQL command
     public override ValueTask<DbDataReader> ReaderExecutedAsync(
         DbCommand command,
         CommandExecutedEventData eventData,
@@ -86,7 +86,7 @@ public class DatabaseCommandPerformanceInterceptor : DbCommandInterceptor
 
 ## 🚀 Configuration
 
-### Dans Program.cs
+### In Program.cs
 
 ```csharp
 builder.Services.AddDbContext<ApplicationDbContext>((serviceProvider, options) =>
@@ -97,10 +97,10 @@ builder.Services.AddDbContext<ApplicationDbContext>((serviceProvider, options) =
             serviceProvider.GetRequiredService<DatabaseCommandPerformanceInterceptor>()
         )
         .EnableDetailedErrors()
-        .EnableSensitiveDataLogging(false); // À true seulement en développement
+        .EnableSensitiveDataLogging(false); // Set to true only in development
 });
 
-// Enregistrer les intercepteurs
+// Register the interceptors
 builder.Services.AddScoped<PersistenceSaveChangesInterceptor>();
 builder.Services.AddScoped<DatabaseCommandPerformanceInterceptor>();
 ```
@@ -121,9 +121,9 @@ builder.Services.AddScoped<DatabaseCommandPerformanceInterceptor>();
 }
 ```
 
-## 💡 Exemples d'Utilisation
+## 💡 Usage Examples
 
-### 1. Opérations CRUD Standard
+### 1. Standard CRUD Operations
 
 ```csharp
 public class UserRepository
@@ -132,10 +132,10 @@ public class UserRepository
     
     public async Task<User> CreateAsync(User user, CancellationToken ct)
     {
-        // Ajouter l'entité
+        // Add the entity
         _dbContext.Users.Add(user);
         
-        // SaveChanges déclenche les intercepteurs
+        // SaveChanges triggers the interceptors
         await _dbContext.SaveChangesAsync(ct);
         
         return user;
@@ -173,7 +173,7 @@ public class BulkInsertService
     
     public async Task InsertMultipleAsync(IEnumerable<User> users, CancellationToken ct)
     {
-        // Désactiver le tracking pour les grandes insertions
+        // Disable tracking for large insertions
         _dbContext.ChangeTracker.AutoDetectChangesEnabled = false;
         
         try
@@ -193,7 +193,7 @@ public class BulkInsertService
                 }
             }
             
-            // Insérer les éléments restants
+            // Insert remaining items
             if (batch.Count > 0)
             {
                 _dbContext.Users.AddRange(batch);
@@ -225,20 +225,20 @@ public class TransferService
         
         try
         {
-            // Débiter le compte source
+            // Debit the source account
             var fromAccount = await _dbContext.Accounts.FindAsync(
                 new object[] { fromAccountId }, cancellationToken: ct);
             fromAccount.Balance -= amount;
             
-            // Créditer le compte destination
+            // Credit the destination account
             var toAccount = await _dbContext.Accounts.FindAsync(
                 new object[] { toAccountId }, cancellationToken: ct);
             toAccount.Balance += amount;
             
-            // Sauvegarder (déclenche les intercepteurs)
+            // Save (triggers the interceptors)
             await _dbContext.SaveChangesAsync(ct);
             
-            // Valider la transaction
+            // Commit the transaction
             await transaction.CommitAsync(ct);
         }
         catch
@@ -250,7 +250,7 @@ public class TransferService
 }
 ```
 
-### 4. Querys Complexes
+### 4. Complex Queries
 
 ```csharp
 public class ProductSearchService
@@ -264,7 +264,7 @@ public class ProductSearchService
         decimal maxPrice,
         CancellationToken ct)
     {
-        // La requête est interceptée et loggée
+        // The query is intercepted and logged
         return await _dbContext.Products
             .AsNoTracking()
             .Where(p => p.Category.Id == categoryId)
@@ -320,17 +320,17 @@ public class ProductSearchService
 }
 ```
 
-## 🎯 Stratégies d'Optimisation
+## 🎯 Optimization Strategies
 
 ### 1. Projections (Select)
 
 ```csharp
-// ❌ Mauvais: Charge tout l'objet
+// ❌ Bad: Loads the entire object
 var users = await _dbContext.Users
     .Where(u => u.IsActive)
     .ToListAsync();
 
-// ✅ Bon: Charge seulement les colonnes nécessaires
+// ✅ Good: Loads only necessary columns
 var users = await _dbContext.Users
     .AsNoTracking()
     .Where(u => u.IsActive)
@@ -345,7 +345,7 @@ var users = await _dbContext.Users
 var users = await _dbContext.Users.ToListAsync();
 foreach (var user in users)
 {
-    Console.WriteLine(user.Orders.Count); // Requête pour chaque utilisateur!
+    Console.WriteLine(user.Orders.Count); // Query for each user!
 }
 
 // ✅ Eager Loading
@@ -357,28 +357,28 @@ var users = await _dbContext.Users
 ### 3. Batch Operations
 
 ```csharp
-// ❌ Lent: Une requête par élément
+// ❌ Slow: One query per item
 foreach (var id in ids)
 {
     var user = await _dbContext.Users.FindAsync(id);
-    // traiter...
+    // process...
 }
 
-// ✅ Rapide: Une seule requête
+// ✅ Fast: Single query
 var users = await _dbContext.Users
     .Where(u => ids.Contains(u.Id))
     .ToListAsync();
 ```
 
-## ⚠️ Pièges Courants
+## ⚠️ Common Pitfalls
 
-| Piège | Solution |
+| Pitfall | Solution |
 |---|---|
-| ❌ N+1 Query Problem | ✅ Utiliser Include() pour Eager Loading |
-| ❌ Tracking d'entités inutiles | ✅ Utiliser AsNoTracking() pour les requêtes read-only |
-| ❌ Querys non optimisées | ✅ Utiliser des projections (Select) pour les DTOs |
-| ❌ Pas de pagination | ✅ Implémenter Skip/Take pour les grandes listes |
-| ❌ Transactions trop longues | ✅ Minimiser le scope des transactions |
+| ❌ N+1 Query Problem | ✅ Use Include() for Eager Loading |
+| ❌ Unnecessary entity tracking | ✅ Use AsNoTracking() for read-only queries |
+| ❌ Unoptimized queries | ✅ Use projections (Select) for DTOs |
+| ❌ No pagination | ✅ Implement Skip/Take for large lists |
+| ❌ Too long transactions | ✅ Minimize transaction scope |
 
 ## 🧪 Tests
 
@@ -394,17 +394,17 @@ public async Task SaveAsync_LogsPerformance()
     await _dbContext.SaveChangesAsync();
     
     // Assert
-    // Vérifier les logs de performance
+    // Verify performance logs
 }
 ```
 
-## 🔗 Ressources Associées
+## 🔗 Associated Resources
 
 - [PersistenceSaveChangesInterceptor.cs](../Database/Interceptors/PersistenceSaveChangesInterceptor.cs)
 - [DatabaseCommandPerformanceInterceptor.cs](../Database/Interceptors/DatabaseCommandPerformanceInterceptor.cs)
 - [HealthChecks.md](./HealthChecks.md)
 
-## 📚 Références
+## 📚 References
 
 - [Entity Framework Core Documentation](https://learn.microsoft.com/en-us/ef/core/)
 - [EF Core Interceptors](https://learn.microsoft.com/en-us/ef/core/logging-events-diagnostics/interceptors)
@@ -412,5 +412,5 @@ public async Task SaveAsync_LogsPerformance()
 
 ---
 
-**Dernière mise à jour**: Décembre 2024  
+**Last Updated**: December 2024  
 **Version**: 1.0.0

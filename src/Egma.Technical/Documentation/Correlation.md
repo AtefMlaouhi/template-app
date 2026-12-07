@@ -1,15 +1,15 @@
 # 🔗 Correlation & Tracing
 
-## 📌 Vue d'ensemble
+## 📌 Overview
 
-Le module Correlation fournit une traçabilité complète des requêtes à travers les systèmes distribués. Chaque requête se voit attribuer un Correlation ID unique qui est propagé à travers tous les services, bases de données et files de messages.
+The Correlation module provides complete request traceability across distributed systems. Each request is assigned a unique Correlation ID that is propagated across all services, databases, and message queues.
 
 ## 🏗️ Architecture
 
 ```mermaid
 graph TB
-    Request1["Requête Client 1"]
-    Request2["Requête Client 2"]
+    Request1["Client Request 1"]
+    Request2["Client Request 2"]
     
     API["API Gateway"]
     
@@ -44,10 +44,10 @@ graph TB
     style Queue fill:#F5A623
 ```
 
-## 🔑 Composants Clés
+## 🔑 Key Components
 
 ### 1. **CorrelationContext**
-Contient les informations de correlation.
+Contains correlation information.
 
 ```csharp
 public class CorrelationContext
@@ -61,35 +61,35 @@ public class CorrelationContext
 ```
 
 ### 2. **CorrelationJobFilter**
-Filtre Hangfire pour propager la corrélation dans les background jobs.
+Hangfire filter to propagate correlation in background jobs.
 
 ```csharp
 public class CorrelationJobFilter : IClientFilter, IServerFilter
 {
-    // Capture et restaure le contexte de correlation
+    // Captures and restores the correlation context
 }
 ```
 
 ### 3. **CorrelationMessageFilters**
-Filtres MassTransit pour la messagerie.
+MassTransit filters for messaging.
 
 ```csharp
 public class CorrelationMessageFilters : IConsumeFilter, IPublishFilter
 {
-    // Propage la corrélation dans les messages
+    // Propagates correlation in messages
 }
 ```
 
 ## 🚀 Configuration
 
-### Dans Program.cs
+### In Program.cs
 
 ```csharp
-// Enregistrer la correlation
+// Register correlation
 builder.Services.AddScoped<CorrelationContext>();
 builder.Services.AddScoped<CorrelationJobFilter>();
 
-// Configurer MassTransit avec les filtres
+// Configure MassTransit with filters
 builder.Services.AddMassTransit(x =>
 {
     x.AddConsumers(typeof(Program).Assembly);
@@ -104,16 +104,16 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
-// Configurer Hangfire avec les filtres
+// Configure Hangfire with filters
 builder.Services.AddHangfireServer(options =>
 {
     options.ServerName = $"server-{Environment.MachineName}";
 });
 ```
 
-## 💡 Exemples d'Utilisation
+## 💡 Usage Examples
 
-### 1. Accéder au Correlation Context
+### 1. Access Correlation Context
 
 ```csharp
 public class UserService
@@ -123,18 +123,18 @@ public class UserService
     
     public async Task<User> GetUserAsync(string userId, CancellationToken ct)
     {
-        // Accéder au TraceId
+        // Access TraceId
         var traceId = _correlationContext.TraceId;
         
         _logger.LogInformation(
-            "Récupération utilisateur {UserId} [TraceId: {TraceId}]",
+            "Retrieving user {UserId} [TraceId: {TraceId}]",
             userId,
             traceId);
         
         var user = await _repository.GetAsync(userId, ct);
         
         _logger.LogInformation(
-            "Utilisateur {UserId} trouvé [TraceId: {TraceId}]",
+            "User {UserId} found [TraceId: {TraceId}]",
             userId,
             traceId);
         
@@ -143,7 +143,7 @@ public class UserService
 }
 ```
 
-### 2. Propager dans les Appels HTTP
+### 2. Propagate in HTTP Calls
 
 ```csharp
 public class ExternalApiClient
@@ -153,7 +153,7 @@ public class ExternalApiClient
     
     public async Task<ExternalData> GetDataAsync(string id, CancellationToken ct)
     {
-        // Ajouter les headers de correlation
+        // Add correlation headers
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/data/{id}");
         request.Headers.Add("X-Correlation-ID", _correlationContext.TraceId);
         request.Headers.Add("X-User-ID", _correlationContext.UserId);
@@ -167,7 +167,7 @@ public class ExternalApiClient
 }
 ```
 
-### 3. Propager dans les Background Jobs
+### 3. Propagate in Background Jobs
 
 ```csharp
 public class OrderProcessingService
@@ -177,7 +177,7 @@ public class OrderProcessingService
     
     public void EnqueueOrderProcessing(string orderId)
     {
-        // Passer le TraceId au job
+        // Pass TraceId to job
         _backgroundJobClient.Enqueue<OrderProcessingJob>(x =>
             x.ProcessAsync(orderId, _correlationContext.TraceId, CancellationToken.None));
     }
@@ -189,18 +189,18 @@ public class OrderProcessingJob
     
     public async Task ProcessAsync(string orderId, string traceId, CancellationToken ct)
     {
-        // Restaurer le contexte avec le TraceId reçu
+        // Restore context with received TraceId
         _logger.LogInformation(
-            "Traitement de la commande {OrderId} [TraceId: {TraceId}]",
+            "Processing order {OrderId} [TraceId: {TraceId}]",
             orderId,
             traceId);
         
-        // Traitement
+        // Processing
     }
 }
 ```
 
-### 4. Propager dans la Messagerie
+### 4. Propagate in Messaging
 
 ```csharp
 public class OrderCreatedEventPublisher
@@ -215,7 +215,7 @@ public class OrderCreatedEventPublisher
             OrderId = order.Id,
             CustomerId = order.CustomerId,
             Total = order.Total,
-            // Inclure le TraceId dans l'événement
+            // Include TraceId in event
             TraceId = _correlationContext.TraceId,
             UserId = _correlationContext.UserId
         };
@@ -231,18 +231,18 @@ public class OrderCreatedEventHandler : IConsumer<OrderCreatedEvent>
     
     public async Task Consume(ConsumeContext<OrderCreatedEvent> context)
     {
-        // Le TraceId est restauré automatiquement par le filtre
+        // TraceId is automatically restored by the filter
         _logger.LogInformation(
-            "Événement reçu: Commande {OrderId} créée [TraceId: {TraceId}]",
+            "Event received: Order {OrderId} created [TraceId: {TraceId}]",
             context.Message.OrderId,
             _correlationContext.TraceId);
         
-        // Traitement
+        // Processing
     }
 }
 ```
 
-### 5. Tracing dans Elasticsearch
+### 5. Tracing in Elasticsearch
 
 ```csharp
 public class CorrelationLoggingMiddleware
@@ -252,7 +252,7 @@ public class CorrelationLoggingMiddleware
     
     public async Task InvokeAsync(HttpContext context, CorrelationContext correlationContext)
     {
-        // Générer un TraceId unique si absent
+        // Generate unique TraceId if absent
         var traceId = context.Request.Headers.TryGetValue("X-Correlation-ID", out var value)
             ? value.ToString()
             : Activity.Current?.Id ?? context.TraceIdentifier;
@@ -261,7 +261,7 @@ public class CorrelationLoggingMiddleware
         correlationContext.UserId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "Anonymous";
         correlationContext.CreatedAt = DateTime.UtcNow;
         
-        // Enrichir les logs avec le TraceId
+        // Enrich logs with TraceId
         using (_logger.BeginScope(new Dictionary<string, object>
         {
             { "TraceId", traceId },
@@ -270,7 +270,7 @@ public class CorrelationLoggingMiddleware
             { "Method", context.Request.Method }
         }))
         {
-            _logger.LogInformation("Requête reçue");
+            _logger.LogInformation("Request received");
             
             try
             {
@@ -279,7 +279,7 @@ public class CorrelationLoggingMiddleware
             finally
             {
                 _logger.LogInformation(
-                    "Réponse: {StatusCode} en {ElapsedMs}ms",
+                    "Response: {StatusCode} in {ElapsedMs}ms",
                     context.Response.StatusCode,
                     context.Items.TryGetValue("ElapsedMs", out var elapsed) ? elapsed : 0);
             }
@@ -290,7 +290,7 @@ public class CorrelationLoggingMiddleware
 
 ## 📊 Jaeger Visualization
 
-Avec le TraceId, vous pouvez visualiser la trace complète dans Jaeger:
+With the TraceId, you can visualize the complete trace in Jaeger:
 
 ```
 OrderCreatedEvent (UUID-1)
@@ -304,24 +304,24 @@ OrderCreatedEvent (UUID-1)
         └── Database: UPDATE Inventory (20ms)
 ```
 
-## 🎯 Header de Correlation Standard
+## 🎯 Standard Correlation Header
 
 | Header | Description |
 |---|---|
-| `X-Correlation-ID` | ID unique de la requête |
-| `X-Request-ID` | ID de la requête HTTP |
-| `X-User-ID` | ID de l'utilisateur |
-| `X-Tenant-ID` | ID du tenant (multi-tenancy) |
-| `X-Trace-Parent` | Parent span pour W3C Trace Context |
+| `X-Correlation-ID` | Unique request ID |
+| `X-Request-ID` | HTTP request ID |
+| `X-User-ID` | User ID |
+| `X-Tenant-ID` | Tenant ID (multi-tenancy) |
+| `X-Trace-Parent` | Parent span for W3C Trace Context |
 
-## ⚠️ Pièges Courants
+## ⚠️ Common Pitfalls
 
-| Piège | Solution |
+| Pitfall | Solution |
 |---|---|
-| ❌ TraceId non propagé | ✅ Utiliser les filtres pour chaque point d'intégration |
-| ❌ Plusieurs TraceIds | ✅ Utiliser le même TraceId du début à la fin |
-| ❌ Pas de mapping logs/traces | ✅ Inclure le TraceId dans tous les logs |
-| ❌ Performance dégradée | ✅ Ne pas passer d'objets volumineux, juste les IDs |
+| ❌ TraceId not propagated | ✅ Use filters for each integration point |
+| ❌ Multiple TraceIds | ✅ Use same TraceId from start to end |
+| ❌ No log/trace mapping | ✅ Include TraceId in all logs |
+| ❌ Degraded performance | ✅ Don't pass large objects, just IDs |
 
 ## 🧪 Tests
 
@@ -340,18 +340,18 @@ public async Task Consume_PropagatesCorrelationId()
     await handler.Consume(context.Object);
     
     // Assert
-    // Vérifier que le TraceId est utilisé dans les logs
+    // Verify that TraceId is used in logs
 }
 ```
 
-## 🔗 Ressources Associées
+## 🔗 Related Resources
 
 - [CorrelationContext.cs](../Correlation/CorrelationContext.cs)
 - [CorrelationJobFilter.cs](../Correlation/CorrelationJobFilter.cs)
 - [CorrelationMessageFilters.cs](../Correlation/CorrelationMessageFilters.cs)
 - [Observability.md](./Observability.md)
 
-## 📚 Références
+## 📚 References
 
 - [W3C Trace Context](https://www.w3.org/TR/trace-context/)
 - [OpenTelemetry Correlation](https://opentelemetry.io/docs/concepts/signals/traces/)
@@ -359,5 +359,5 @@ public async Task Consume_PropagatesCorrelationId()
 
 ---
 
-**Dernière mise à jour**: Décembre 2024  
+**Last updated**: December 2024  
 **Version**: 1.0.0

@@ -8,24 +8,25 @@ using Egma.Technical.Jobs.MemoryManagement;
 namespace Egma.Technical.Extensions;
 
 /// <summary>
-/// Extensions pour l'enregistrement et la configuration des jobs de fond.
+/// Extensions for registering and configuring background jobs.
 /// </summary>
 public static partial class BackgroundJobServiceCollectionExtensions
 {
-    [LoggerMessage(Level = LogLevel.Information, Message = "✅ Job de nettoyage mémoire enregistré (toutes les 10 minutes)")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "✅ Memory cleanup job registered (every 10 minutes)")]
     private static partial void LogMemoryCleanupJobRegistered(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "❌ Erreur lors de l'enregistrement des jobs planifiés")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "❌ Error during background jobs registration")]
     private static partial void LogJobRegistrationError(ILogger logger, Exception exception);
+
     /// <summary>
-    /// Enregistre les services de jobs de fond.
+    /// Registers background job services.
     /// </summary>
     public static WebApplicationBuilder AddBackgroundJobServices(this WebApplicationBuilder builder)
     {
         var connectionString = builder.Configuration.GetConnectionString("Default");
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString, nameof(connectionString));
 
-        // Configuration Hangfire
+        // Hangfire configuration
         builder.Services.AddHangfire(configuration => configuration
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
@@ -43,17 +44,17 @@ public static partial class BackgroundJobServiceCollectionExtensions
                 DisableGlobalLocks = true
             }));
 
-        // Enregistrer le serveur Hangfire
+        // Register Hangfire server
         builder.Services.AddHangfireServer();
 
-        // Enregistrer les services de gestion de mémoire
+        // Register memory management services
         builder.Services.AddScoped<IMemoryManagementService, MemoryManagementService>();
 
         return builder;
     }
 
     /// <summary>
-    /// Configure les jobs planifiés.
+    /// Configures scheduled background jobs.
     /// </summary>
     public static WebApplication UseBackgroundJobSchedules(this WebApplication app)
     {
@@ -63,7 +64,7 @@ public static partial class BackgroundJobServiceCollectionExtensions
 
         try
         {
-            // 🔄 Job de nettoyage mémoire toutes les 10 minutes
+            // 🔄 Memory cleanup job every 10 minutes
             recurringJobManager.AddOrUpdate<MemoryCleanupJob>(
                 "memory-cleanup-job",
                 job => job.ExecuteAsync(CancellationToken.None),

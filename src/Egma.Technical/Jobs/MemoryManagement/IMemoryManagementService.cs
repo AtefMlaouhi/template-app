@@ -1,18 +1,18 @@
 namespace Egma.Technical.Jobs.MemoryManagement;
 
 /// <summary>
-/// Service de gestion et d'analyse de la mémoire.
-/// Détecte et libère la mémoire morte de façon sécurisée.
+/// Service for memory management and analysis.
+/// Detects and safely releases dead memory.
 /// </summary>
 public interface IMemoryManagementService
 {
     /// <summary>
-    /// Analyse la mémoire et libère la mémoire morte.
+    /// Analyzes memory and releases dead memory.
     /// </summary>
     Task AnalyzeAndCleanMemoryAsync(CancellationToken ct);
     
     /// <summary>
-    /// Obtient les statistiques actuelles de mémoire.
+    /// Gets current memory statistics.
     /// </summary>
     MemoryStatistics GetMemoryStatistics();
 }

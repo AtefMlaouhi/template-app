@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Egma.Technical.Jobs.MemoryManagement;
 
 /// <summary>
-/// Interopabilité P/Invoke pour Windows.
+/// Windows P/Invoke interoperability.
 /// </summary>
 internal static partial class PInvoke
 {

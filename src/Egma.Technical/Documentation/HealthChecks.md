@@ -1,8 +1,8 @@
 # ❤️ Health Checks
 
-## 📌 Vue d'ensemble
+## 📌 Overview
 
-Le système de Health Checks fournit une surveillance complète de la santé de l'application et de ses dépendances (Base de données, Redis, External Services, etc.). Les vérifications sont exposées via des endpoints HTTP pour l'intégration avec les orchestrateurs Kubernetes et systèmes de monitoring.
+The Health Checks system provides complete monitoring of the application's health and its dependencies (Database, Redis, External Services, etc.). Checks are exposed via HTTP endpoints for integration with Kubernetes orchestrators and monitoring systems.
 
 ## 🏗️ Architecture
 
@@ -35,10 +35,10 @@ graph TB
     style Response fill:#50E3C2
 ```
 
-## 🔑 Composants Clés
+## 🔑 Key Components
 
 ### 1. **HealthCheckService**
-Service principal qui orchestre toutes les vérifications.
+Main service that orchestrates all checks.
 
 ```csharp
 public interface IHealthCheckService
@@ -47,10 +47,11 @@ public interface IHealthCheckService
 }
 ```
 
-### 2. **Health Checks Disponibles**
+### 2. **Available Health Checks**
 
 #### DatabaseHealthCheck
-Vérifie la connexion à la base de données.
+
+Verifies the database connection.
 
 ```csharp
 public class DatabaseHealthCheck : IHealthCheck
@@ -59,13 +60,13 @@ public class DatabaseHealthCheck : IHealthCheck
         HealthCheckContext context,
         CancellationToken ct)
     {
-        // Teste la connexion DB et exécute une requête simple
+        // Tests DB connection and executes a simple query
     }
 }
 ```
 
 #### RedisHealthCheck
-Vérifie la connexion et la réactivité de Redis.
+Verifies Redis connection and responsiveness.
 
 ```csharp
 public class RedisHealthCheck : IHealthCheck
@@ -74,13 +75,13 @@ public class RedisHealthCheck : IHealthCheck
         HealthCheckContext context,
         CancellationToken ct)
     {
-        // Envoie un PING et mesure le temps de réponse
+        // Sends a PING and measures response time
     }
 }
 ```
 
 ### 3. **DetailedHealthCheckResponseWriter**
-Formateur des réponses avec détails enrichis.
+Response formatter with enriched details.
 
 ```csharp
 public class DetailedHealthCheckResponseWriter
@@ -91,24 +92,24 @@ public class DetailedHealthCheckResponseWriter
 
 ### 4. **Endpoints**
 
-| Endpoint | Description | Statut |
+| Endpoint | Description | Status |
 |---|---|---|
-| `GET /q/healthy` | Vérification complète | ✅ 200 OK / ⚠️ 503 Service Unavailable |
-| `GET /q/ready` | Vérification de readiness | ✅ 200 OK / ⚠️ 503 Service Unavailable |
-| `GET /q/live` | Liveness probe Kubernetes | ✅ 200 OK / ❌ 500 Internal Server Error |
+| `GET /q/healthy` | Full verification | ✅ 200 OK / ⚠️ 503 Service Unavailable |
+| `GET /q/ready` | Readiness verification | ✅ 200 OK / ⚠️ 503 Service Unavailable |
+| `GET /q/live` | Kubernetes liveness probe | ✅ 200 OK / ❌ 500 Internal Server Error |
 
 ## 🚀 Configuration
 
-### Dans Program.cs
+### In Program.cs
 
 ```csharp
-// Enregistrer les health checks
+// Register health checks
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database")
     .AddCheck<RedisHealthCheck>("redis")
     .AddCheck<ReadinessCheck>("readiness");
 
-// Mapper les endpoints
+// Map endpoints
 app.MapHealthChecks("/q/healthy", new HealthCheckOptions
 {
     ResponseWriter = WriteDetailedResponse,
@@ -144,15 +145,15 @@ app.MapHealthChecks("/q/healthy", new HealthCheckOptions
 }
 ```
 
-## 💡 Exemples d'Utilisation
+## 💡 Usage Examples
 
-### 1. Vérification Simple
+### 1. Simple Verification
 
 ```bash
 curl -i http://localhost:5000/q/healthy
 ```
 
-Réponse:
+Response:
 ```http
 HTTP/1.1 200 OK
 Content-Type: application/json
@@ -202,7 +203,7 @@ spec:
           periodSeconds: 10
 ```
 
-### 3. Health Check Personnalisé
+### 3. Custom Health Check
 
 ```csharp
 public class ExternalApiHealthCheck : IHealthCheck
@@ -237,12 +238,12 @@ public class ExternalApiHealthCheck : IHealthCheck
     }
 }
 
-// Enregistrer le health check personnalisé
+// Register the custom health check
 builder.Services.AddHealthChecks()
     .AddCheck<ExternalApiHealthCheck>("external-api");
 ```
 
-### 4. Health Check Conditionnel
+### 4. Conditional Health Check
 
 ```csharp
 var healthCheckBuilder = builder.Services.AddHealthChecks();
@@ -258,17 +259,17 @@ if (configuration.GetValue<bool>("Database:Enabled"))
 }
 ```
 
-## 🎯 Statuts Possibles
+## 🎯 Possible Statuses
 
-| Statut | Code HTTP | Description |
+| Status | HTTP Code | Description |
 |---|---|---|
-| **Healthy** | 200 | Tous les checks passent ✅ |
-| **Degraded** | 200 | Quelques services dégradés ⚠️ |
-| **Unhealthy** | 503 | Au moins un service critique down ❌ |
+| **Healthy** | 200 | All checks pass ✅ |
+| **Degraded** | 200 | Some services degraded ⚠️ |
+| **Unhealthy** | 503 | At least one critical service down ❌ |
 
 ## 📊 Telemetry
 
-### Métriques Exposées
+### Exposed Metrics
 
 ```
 health_checks_total{name="redis",status="healthy"} 100
@@ -276,7 +277,7 @@ health_checks_total{name="redis",status="unhealthy"} 2
 health_checks_duration_ms{name="redis"} 15.5
 ```
 
-### Logs Associés
+### Associated Logs
 
 ```json
 {
@@ -294,27 +295,27 @@ health_checks_duration_ms{name="redis"} 15.5
 }
 ```
 
-## ⚠️ Pièges Courants
+## ⚠️ Common Pitfalls
 
-| Piège | Solution |
+| Pitfall | Solution |
 |---|---|
-| ❌ Timeout trop court | ✅ Configurer 5-10s par défaut, 500ms pour Redis (timeout interne PING) |
-| ❌ Health checks bloquants | ✅ Utiliser async/await systématiquement |
-| ❌ Vérifications lentes | ✅ Implémenter des timeouts et circuit breakers |
-| ❌ Pas de distinction entre liveness/readiness | ✅ Utiliser `/q/live` pour liveness, `/q/ready` pour readiness |
+| ❌ Timeout too short | ✅ Configure 5-10s by default, 500ms for Redis (internal PING timeout) |
+| ❌ Blocking health checks | ✅ Use async/await consistently |
+| ❌ Slow verifications | ✅ Implement timeouts and circuit breakers |
+| ❌ No distinction between liveness/readiness | ✅ Use `/q/live` for liveness, `/q/ready` for readiness |
 
 ## 🧪 Tests
 
-Voir: [Redis Health Check Tests](../../docs/REDIS_HEALTH_CHECK_TESTS.md)
+See: [Redis Health Check Tests](../../docs/REDIS_HEALTH_CHECK_TESTS.md)
 
 ```bash
-# Exécuter les tests Redis
+# Run Redis tests
 dotnet test --filter "RedisHealthCheckTests"
 ```
 
-## 🔧 Configuration Avancée
+## 🔧 Advanced Configuration
 
-### Response Writer Personnalisé
+### Custom Response Writer
 
 ```csharp
 public static async Task WriteDetailedResponse(
@@ -348,18 +349,18 @@ public static async Task WriteDetailedResponse(
 ```csharp
 app.MapHealthChecks("/q/healthy", new HealthCheckOptions
 {
-    // Inclure tous les checks
+    // Include all checks
     Predicate = _ => true
 });
 
 app.MapHealthChecks("/q/critical", new HealthCheckOptions
 {
-    // Inclure seulement les checks critiques
+    // Include only critical checks
     Predicate = check => check.Tags.Contains("critical")
 });
 ```
 
-## 🔗 Ressources Associées
+## 🔗 Associated Resources
 
 - [RedisHealthCheck.cs](../Health/RedisHealthCheck.cs)
 - [DatabaseHealthCheck.cs](../Health/DatabaseHealthCheck.cs)
@@ -367,12 +368,12 @@ app.MapHealthChecks("/q/critical", new HealthCheckOptions
 - [Redis.md](./Redis.md)
 - [Database.md](./Database.md)
 
-## 📚 Références
+## 📚 References
 
 - [ASP.NET Core Health Checks](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/health-checks)
 - [Kubernetes Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)
 
 ---
 
-**Dernière mise à jour**: Décembre 2024  
+**Last Updated**: December 2024  
 **Version**: 1.0.0

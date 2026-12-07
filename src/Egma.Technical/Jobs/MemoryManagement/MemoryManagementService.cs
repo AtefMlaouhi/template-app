@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace Egma.Technical.Jobs.MemoryManagement;
 
 /// <summary>
-/// Implémentation du service de gestion de mémoire.
+/// Implementation of the memory management service.
 /// </summary>
 public partial class MemoryManagementService : IMemoryManagementService
 {
@@ -32,27 +32,27 @@ public partial class MemoryManagementService : IMemoryManagementService
 
             LogAnalysisStarted(_logger, beforeManagedMemory / 1024 / 1024, beforeHeapSize / 1024 / 1024);
 
-            // 1. Arrêter les tâches asynchrones en attente
+            // 1. Wait for pending async tasks
             await Task.Delay(100, ct);
 
-            // 2. Collecte des générations 0, 1, 2
+            // 2. Collect generations 0, 1, 2
             LogGarbageCollection(_logger);
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive);
             await Task.Delay(50, ct);
 
-            // 3. Deuxième collecte pour nettoyer les finaliseurs
+            // 3. Second collection to clean finalizers
             GC.Collect();
             GC.WaitForPendingFinalizers();
             await Task.Delay(50, ct);
 
-            // 4. Compiler les méthodes JIT en attente
+            // 4. Compile pending JIT methods
             LogCompactingHeap(_logger);
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized);
             await Task.Delay(50, ct);
 
             sw.Stop();
 
-            // Analyser les résultats
+            // Analyze results
             var afterManagedMemory = GC.GetTotalMemory(false);
             var afterHeapSize = GC.GetGCMemoryInfo().HeapSizeBytes;
 
@@ -69,11 +69,11 @@ public partial class MemoryManagementService : IMemoryManagementService
                 heapSizeReduced / 1024 / 1024,
                 sw.ElapsedMilliseconds);
 
-            // Mettre à jour les valeurs précédentes
+            // Update previous values
             _lastWorkingSet = afterManagedMemory;
             _lastPrivateMemory = afterHeapSize;
 
-            // Log d'alerte si mémoire élevée
+            // Alert if memory is high
             if (afterManagedMemory > 500 * 1024 * 1024)
             {
                 LogHighMemoryWarning(_logger, afterManagedMemory / 1024 / 1024);
@@ -123,9 +123,9 @@ public partial class MemoryManagementService : IMemoryManagementService
     }
 
     /// <summary>
-    /// Libère le working set non utilisé du processus.
-    /// Cette opération libère la mémoire non essentielles au système d'exploitation.
-    /// Note: Cette opération n'est possible que sur Windows via P/Invoke.
+    /// Trims the unused working set of the process.
+    /// This operation releases non-essential memory to the operating system.
+    /// Note: This operation is only available on Windows via P/Invoke.
     /// </summary>
     private static void TrimWorkingSet(Process process)
     {
@@ -133,7 +133,7 @@ public partial class MemoryManagementService : IMemoryManagementService
         {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
-                // Marquer la mémoire non utilisée comme disponible sur Windows
+                // Mark unused memory as available on Windows
                 PInvoke.SetProcessWorkingSetSize(
                     process.Handle,
                     new IntPtr(-1),
@@ -142,22 +142,22 @@ public partial class MemoryManagementService : IMemoryManagementService
         }
         catch (Exception)
         {
-            // Ignorer les erreurs de trimming (peut échouer selon les permissions)
+            // Ignore trimming errors (may fail depending on permissions)
         }
     }
 
     // LoggerMessage methods for performance (CA1848 compliance)
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "🔍 Analyse mémoire initiée - ManagedMemory: {ManagedMemoryMB}MB, HeapSize: {HeapSizeMB}MB")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "🔍 Memory analysis started - ManagedMemory: {ManagedMemoryMB}MB, HeapSize: {HeapSizeMB}MB")]
     private static partial void LogAnalysisStarted(ILogger logger, long managedMemoryMB, long heapSizeMB);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Collecte garbage (Génération 2)")]
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Garbage collection (Generation 2)")]
     private static partial void LogGarbageCollection(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Compactage du heap et finalisation")]
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Heap compaction and finalization")]
     private static partial void LogCompactingHeap(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "✅ Analyse mémoire complétée - ManagedMemory: {ManagedBefore}MB → {ManagedAfter}MB ({ManagedFreed}MB libéré) | HeapSize: {HeapBefore}MB → {HeapAfter}MB ({HeapFreed}MB réduit) | Durée: {Duration}ms")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "✅ Memory analysis completed - ManagedMemory: {ManagedBefore}MB → {ManagedAfter}MB ({ManagedFreed}MB freed) | HeapSize: {HeapBefore}MB → {HeapAfter}MB ({HeapFreed}MB reduced) | Duration: {Duration}ms")]
     private static partial void LogAnalysisCompleted(
         ILogger logger,
         long managedBefore,
@@ -168,15 +168,15 @@ public partial class MemoryManagementService : IMemoryManagementService
         long heapFreed,
         long duration);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "⚠️ Mémoire managée élevée: {ManagedMemoryMB}MB. Collecte GC complète recommandée")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "⚠️ High managed memory: {ManagedMemoryMB}MB. Full GC collection recommended")]
     private static partial void LogHighMemoryWarning(ILogger logger, long managedMemoryMB);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Analyse mémoire annulée")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Memory analysis cancelled")]
     private static partial void LogAnalysisCancelled(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "❌ Erreur lors de l'analyse mémoire")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "❌ Error during memory analysis")]
     private static partial void LogAnalysisError(ILogger logger, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Erreur lors de la récupération des statistiques mémoire")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error retrieving memory statistics")]
     private static partial void LogStatisticsRetrievalError(ILogger logger, Exception exception);
 }

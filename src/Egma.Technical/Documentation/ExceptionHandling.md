@@ -1,14 +1,14 @@
 # ⚠️ Exception Handling
 
-## 📌 Vue d'ensemble
+## 📌 Overview
 
-Le module Exception Handling fournit une gestion centralisée et cohérente des exceptions. Toutes les exceptions sont converties en réponses HTTP avec des détails standardisés pour le client.
+The Exception Handling module provides centralized and consistent exception management. All exceptions are converted into HTTP responses with standardized details for the client.
 
 ## 🏗️ Architecture
 
 ```mermaid
 graph TB
-    Request["Requête HTTP"]
+    Request["HTTP Request"]
     
     Endpoint["Endpoint"]
     GlobalHandler["GlobalExceptionHandler"]
@@ -19,10 +19,10 @@ graph TB
     Generic["GlobalExceptionHandler"]
     
     ProblemDetails["ProblemDetails"]
-    Response["Réponse HTTP"]
+    Response["HTTP Response"]
     
     Request --> Endpoint
-    Endpoint -->|Exception lancée| GlobalHandler
+    Endpoint -->|Exception thrown| GlobalHandler
     
     GlobalHandler --> Validation
     GlobalHandler --> Business
@@ -42,10 +42,10 @@ graph TB
     style Response fill:#50E3C2
 ```
 
-## 🔑 Composants Clés
+## 🔑 Key Components
 
 ### 1. **GlobalExceptionHandler**
-Gestionnaire centralisé des exceptions.
+Centralized exception manager.
 
 ```csharp
 public class GlobalExceptionHandler : IExceptionHandler
@@ -58,27 +58,27 @@ public class GlobalExceptionHandler : IExceptionHandler
 ```
 
 ### 2. **ValidationExceptionHandler**
-Gère les exceptions de validation.
+Handles validation exceptions.
 
 ```csharp
 public class ValidationExceptionHandler : IExceptionHandler
 {
-    // Gère les erreurs de validation Fluent Validation
+    // Handles Fluent Validation errors
 }
 ```
 
 ### 3. **ExternalServiceExceptionHandler**
-Gère les erreurs des services externes.
+Handles external service errors.
 
 ```csharp
 public class ExternalServiceExceptionHandler : IExceptionHandler
 {
-    // Gère les timeouts, réessais, circuit breakers
+    // Handles timeouts, retries, circuit breakers
 }
 ```
 
 ### 4. **ExceptionProblemDetailsWriter**
-Formatte les détails du problème.
+Formats problem details.
 
 ```csharp
 public class ExceptionProblemDetailsWriter
@@ -91,7 +91,7 @@ public class ExceptionProblemDetailsWriter
 
 ## 🚀 Configuration
 
-### Dans Program.cs
+### In Program.cs
 
 ```csharp
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -106,9 +106,9 @@ app.UseExceptionHandler();
 app.Run();
 ```
 
-## 💡 Exemples d'Utilisation
+## 💡 Usage Examples
 
-### 1. Exceptions de Validation
+### 1. Validation Exceptions
 
 ```csharp
 public class CreateUserValidator : AbstractValidator<CreateUserDto>
@@ -116,12 +116,12 @@ public class CreateUserValidator : AbstractValidator<CreateUserDto>
     public CreateUserValidator()
     {
         RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("Email est requis")
-            .EmailAddress().WithMessage("Email invalide");
+            .NotEmpty().WithMessage("Email is required")
+            .EmailAddress().WithMessage("Invalid email");
         
         RuleFor(x => x.Password)
-            .NotEmpty().WithMessage("Mot de passe requis")
-            .MinimumLength(8).WithMessage("Minimum 8 caractères");
+            .NotEmpty().WithMessage("Password is required")
+            .MinimumLength(8).WithMessage("Minimum 8 characters");
     }
 }
 
@@ -132,21 +132,21 @@ public class UserController : ControllerBase
         [FromBody] CreateUserDto dto,
         CancellationToken ct)
     {
-        // Valider et lancer une exception si invalide
-        // Le GlobalExceptionHandler la capturera
+        // Validate and throw exception if invalid
+        // GlobalExceptionHandler will catch it
         var validator = new CreateUserValidator();
         var result = await validator.ValidateAsync(dto, ct);
         
         if (!result.IsValid)
             throw new ValidationException(result.Errors);
         
-        // Créer l'utilisateur
+        // Create the user
         return Ok();
     }
 }
 ```
 
-Réponse:
+Response:
 ```json
 {
   "type": "https://tools.ietf.org/html/rfc7231#section-6.5.1",
@@ -154,20 +154,20 @@ Réponse:
   "status": 400,
   "detail": "Validation failed",
   "errors": {
-    "Email": ["Email est requis", "Email invalide"],
-    "Password": ["Minimum 8 caractères"]
+    "Email": ["Email is required", "Invalid email"],
+    "Password": ["Minimum 8 characters"]
   },
   "traceId": "0af7651916cd43dd8448eb211c80319c"
 }
 ```
 
-### 2. Exceptions Métier
+### 2. Business Exceptions
 
 ```csharp
 public class InsufficientBalanceException : Exception
 {
     public InsufficientBalanceException(decimal required, decimal available)
-        : base($"Solde insuffisant. Requis: {required}, Disponible: {available}")
+        : base($"Insufficient balance. Required: {required}, Available: {available}")
     {
         Required = required;
         Available = available;
@@ -224,26 +224,26 @@ public class BusinessRuleExceptionHandler : IExceptionHandler
 }
 ```
 
-Réponse:
+Response:
 ```json
 {
   "type": "https://tools.ietf.org/html/rfc7231#section-6.5.4",
   "title": "Business Rule Violation",
   "status": 422,
-  "detail": "Solde insuffisant. Requis: 1000, Disponible: 500",
+  "detail": "Insufficient balance. Required: 1000, Available: 500",
   "required": 1000,
   "available": 500,
   "traceId": "0af7651916cd43dd8448eb211c80319c"
 }
 ```
 
-### 3. Exceptions de Service Externe
+### 3. External Service Exceptions
 
 ```csharp
 public class ExternalApiException : Exception
 {
     public ExternalApiException(string serviceName, int? statusCode, string? message)
-        : base($"Le service {serviceName} a retourné {statusCode}: {message}")
+        : base($"The service {serviceName} returned {statusCode}: {message}")
     {
         ServiceName = serviceName;
         StatusCode = statusCode;
@@ -298,7 +298,7 @@ public class ExternalServiceExceptionHandler : IExceptionHandler
         if (exception is ExternalApiException ex)
         {
             _logger.LogWarning(
-                "Service externe {ServiceName} a échoué: {StatusCode} - {Message}",
+                "External service {ServiceName} failed: {StatusCode} - {Message}",
                 ex.ServiceName,
                 ex.StatusCode,
                 ex.Message);
@@ -307,7 +307,7 @@ public class ExternalServiceExceptionHandler : IExceptionHandler
             {
                 Status = StatusCodes.Status502BadGateway,
                 Title = "External Service Error",
-                Detail = $"Le service {ex.ServiceName} est momentanément indisponible",
+                Detail = $"The service {ex.ServiceName} is temporarily unavailable",
                 Extensions = new Dictionary<string, object?>
                 {
                     { "service", ex.ServiceName },
@@ -324,20 +324,20 @@ public class ExternalServiceExceptionHandler : IExceptionHandler
 }
 ```
 
-Réponse:
+Response:
 ```json
 {
   "type": "https://tools.ietf.org/html/rfc7231#section-6.6.3",
   "title": "External Service Error",
   "status": 502,
-  "detail": "Le service PaymentGateway est momentanément indisponible",
+  "detail": "The service PaymentGateway is temporarily unavailable",
   "service": "PaymentGateway",
   "statusCode": 503,
   "traceId": "0af7651916cd43dd8448eb211c80319c"
 }
 ```
 
-### 4. Exception Globale Non Gérée
+### 4. Unhandled Global Exception
 
 ```csharp
 public class GlobalExceptionHandler : IExceptionHandler
@@ -349,21 +349,21 @@ public class GlobalExceptionHandler : IExceptionHandler
         Exception exception,
         CancellationToken cancellationToken)
     {
-        // Log l'exception complète
-        _logger.LogError(exception, "Exception non gérée");
+        // Log the full exception
+        _logger.LogError(exception, "Unhandled exception");
         
         var problemDetails = new ProblemDetails
         {
             Status = StatusCodes.Status500InternalServerError,
             Title = "An unexpected error occurred",
-            Detail = "Une erreur interne s'est produite. Veuillez réessayer plus tard.",
+            Detail = "An internal error has occurred. Please try again later.",
             Extensions = new Dictionary<string, object?>
             {
                 { "traceId", httpContext.TraceIdentifier }
             }
         };
         
-        // En développement seulement, inclure les détails
+        // In development only, include details
         if (httpContext.RequestServices.GetService<IHostEnvironment>()?.IsDevelopment() ?? false)
         {
             problemDetails.Extensions["exception"] = exception.GetType().Name;
@@ -379,30 +379,30 @@ public class GlobalExceptionHandler : IExceptionHandler
 
 ## 📊 HTTP Status Codes
 
-| Code | Exception | Utilisation |
+| Code | Exception | Usage |
 |---|---|---|
-| **400** | ValidationException | Données invalides |
-| **401** | UnauthorizedException | Authentification requise |
-| **403** | ForbiddenException | Accès refusé |
-| **404** | NotFoundException | Ressource non trouvée |
-| **409** | ConflictException | Conflit (ex: doublon) |
-| **422** | BusinessRuleException | Violation règle métier |
+| **400** | ValidationException | Invalid data |
+| **401** | UnauthorizedException | Authentication required |
+| **403** | ForbiddenException | Access denied |
+| **404** | NotFoundException | Resource not found |
+| **409** | ConflictException | Conflict (e.g., duplicate) |
+| **422** | BusinessRuleException | Business rule violation |
 | **429** | TooManyRequestsException | Rate limit exceeded |
-| **500** | Exception | Erreur serveur non gérée |
-| **502** | ExternalApiException | Service externe indisponible |
-| **503** | ServiceUnavailableException | Service indisponible |
+| **500** | Exception | Unhandled server error |
+| **502** | ExternalApiException | External service unavailable |
+| **503** | ServiceUnavailableException | Service unavailable |
 | **504** | TimeoutException | Timeout |
 
-## 🎯 Stratégies de Gestion
+## 🎯 Management Strategies
 
 ### 1. Fail Fast
 ```csharp
-// Valider immédiatement et lancer une exception
+// Validate immediately and throw exception
 if (string.IsNullOrEmpty(email))
-    throw new ArgumentException("Email requis");
+    throw new ArgumentException("Email is required");
 ```
 
-### 2. Retry avec Backoff
+### 2. Retry with Backoff
 ```csharp
 var policy = Policy
     .Handle<ExternalApiException>()
@@ -423,14 +423,14 @@ var circuitBreaker = Policy
         durationOfBreak: TimeSpan.FromSeconds(30));
 ```
 
-## ⚠️ Pièges Coumons
+## ⚠️ Common Pitfalls
 
-| Piège | Solution |
+| Pitfall | Solution |
 |---|---|
-| ❌ Exceptions trop génériques | ✅ Créer des exceptions spécifiques |
-| ❌ Pas de logging | ✅ Logger toutes les exceptions |
-| ❌ Exposer les détails en production | ✅ Masquer les détails, logger complètement |
-| ❌ Exceptions ignorées silencieusement | ✅ Au minimum logger un avertissement |
+| ❌ Too generic exceptions | ✅ Create specific exceptions |
+| ❌ No logging | ✅ Log all exceptions |
+| ❌ Exposing details in production | ✅ Hide details, log completely |
+| ❌ Silently ignoring exceptions | ✅ At minimum log a warning |
 
 ## 🧪 Tests
 
@@ -452,13 +452,13 @@ public async Task TryHandleAsync_WithValidationException_Returns400()
 }
 ```
 
-## 🔗 Ressources Associées
+## 🔗 Associated Resources
 
 - [GlobalExceptionHandler.cs](../Exceptions/GlobalExceptionHandler.cs)
 - [ValidationExceptionHandler.cs](../Exceptions/ValidationExceptionHandler.cs)
 - [ExternalServiceExceptionHandler.cs](../Exceptions/ExternalServiceExceptionHandler.cs)
 
-## 📚 Références
+## 📚 References
 
 - [Problem Details RFC 7807](https://tools.ietf.org/html/rfc7807)
 - [Exception Handling in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling)
@@ -466,5 +466,5 @@ public async Task TryHandleAsync_WithValidationException_Returns400()
 
 ---
 
-**Dernière mise à jour**: Décembre 2024  
+**Last Updated**: December 2024  
 **Version**: 1.0.0

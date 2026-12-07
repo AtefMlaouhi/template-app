@@ -1,12 +1,12 @@
 namespace Egma.Technical.Jobs.MemoryManagement;
 
 /// <summary>
-/// Barrel export pour la gestion de la mémoire.
-/// Exporte les types publics du namespace MemoryManagement.
+/// Barrel export for memory management.
+/// Exports public types from the MemoryManagement namespace.
 /// </summary>
 public static class MemoryManagementExports
 {
-    // Les types suivants sont disponibles via ce namespace:
+    // The following types are available via this namespace:
     // - IMemoryManagementService
     // - MemoryStatistics
     // - MemoryManagementService
