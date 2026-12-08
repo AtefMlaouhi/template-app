@@ -41,7 +41,7 @@ internal static class MessagingTracing
             .AddSource("RabbitMQ.Client")
             .AddRabbitMQInstrumentation()
             // Add processor to tag RabbitMQ spans as peer.service
-            .AddProcessor(new RabbitMQPeerServiceProcessor())
+            .AddProcessor(new RabbitMQPeerServiceBatchProcessor())
             .AddOtlpExporter(otlpOptions =>
             {
                 otlpOptions.Endpoint = ObservabilityResource.GetSignalEndpoint(collectorUri, observabilityConfiguration, "traces");
