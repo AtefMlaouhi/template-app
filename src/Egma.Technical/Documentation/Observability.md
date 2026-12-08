@@ -81,7 +81,48 @@ public class LogEnricherMiddleware
 }
 ```
 
+### 4. **MassTransit Observability**
+Unified tracing for MassTransit with both RabbitMQ and Azure Service Bus.
+
+**MassTransitRabbitMqObservability**: Tags MassTransit → RabbitMQ activities with peer.service and messaging metadata.
+
+```csharp
+// Automatically registered in WebApplicationObservability.AddTelemetry()
+internal static void AddMassTransitRabbitMqObservability()
+{
+    // ActivityListener that enriches traces with RabbitMQ context
+    // - Tags: peer.service=RabbitMq, messaging.system=rabbitmq
+    // - Extracts: message type, operation (send/publish/consume)
+}
+```
+
+**MassTransitAzureServiceBusObservability**: Tags MassTransit → Azure Service Bus activities similarly.
+
+```csharp
+// Automatically registered in WebApplicationObservability.AddTelemetry()
+internal static void AddMassTransitAzureServiceBusObservability()
+{
+    // ActivityListener that enriches traces with Azure Service Bus context
+    // - Tags: peer.service=Azure Service Bus, messaging.system=azure_service_bus
+    // - Extracts: topics, subscriptions, queues, message types
+}
+```
+
+**MessagingTracing**: Unified tracer provider capturing both buses in the same trace.
+
+```csharp
+// Creates single TracerProvider with:
+// - MassTransit (MassTransit.Logging.DiagnosticHeaders.DefaultListenerName)
+// - RabbitMQ.Client source
+// - Azure.Messaging.ServiceBus source
+// 
+// Topology in traces:
+//   Api → MassTransit → RabbitMQ (Internal)
+//   Api → MassTransit → Azure Service Bus (External)
+```
+
 ## 🚀 Configuration
+
 
 ### In Program.cs
 
@@ -400,6 +441,40 @@ using (_logger.BeginScope(new[] {
 }
 ```
 
+### 5. Multi-Bus Tracing (RabbitMQ + Azure Service Bus)
+
+The unified tracer captures activities from both messaging buses in a single trace:
+
+```csharp
+// When publishing with EventDestination.Both
+await eventPublisher.PublishAsync(evt, EventDestination.Both, ct);
+
+// Trace will show:
+// └─ Egma.Template.Api (HTTP request)
+//    ├─ MassTransit.Send (to RabbitMQ)
+//    │  └─ RabbitMQ.Client (amqp connection)
+//    │     └─ spans tagged with peer.service=RabbitMq
+//    └─ MassTransit.Send (to Azure Service Bus)
+//       └─ Azure.Messaging.ServiceBus
+//          └─ spans tagged with peer.service=Azure Service Bus
+```
+
+**Tags applied by observability**:
+- `peer.service`: Identifies which service (RabbitMq, Azure Service Bus)
+- `messaging.system`: Protocol (rabbitmq, azure_service_bus)
+- `messaging.transport`: Friendly name (RabbitMQ, Azure Service Bus)
+- `messaging.operation`: Type (send, publish, receive/consume)
+- `messaging.message_type`: Event type being published
+- `messaging.rabbitmq.destination`: Queue/exchange name (RabbitMQ only)
+- `messaging.azure_service_bus.destination`: Topic/Queue name (Azure only)
+- `messaging.azure_service_bus.subscription`: Subscription name (Azure only)
+
+**Trace visualization in Zipkin/Jaeger**:
+Both RabbitMQ and Azure Service Bus appear as separate nodes in the dependency graph, allowing you to:
+- See which bus each message goes through
+- Identify latency at each stage
+- Detect failures in either bus independently
+
 ## 📈 Kibana Queries
 
 Some useful queries for Kibana/Elasticsearch:
@@ -430,6 +505,20 @@ Some useful queries for Kibana/Elasticsearch:
 {
   "query": {
     "term": { "userId.keyword": "user-123" }
+  }
+}
+
+// MassTransit traces with RabbitMQ peer service
+{
+  "query": {
+    "term": { "tags.\"peer.service\"": "RabbitMq" }
+  }
+}
+
+// MassTransit traces with Azure Service Bus peer service
+{
+  "query": {
+    "term": { "tags.\"peer.service\"": "Azure Service Bus" }
   }
 }
 ```
