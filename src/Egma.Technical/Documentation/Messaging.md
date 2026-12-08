@@ -18,7 +18,8 @@ graph TB
     Archive["Archive Table"]
     
     MassTransit["MassTransit"]
-    RabbitMQ["RabbitMQ"]
+    RabbitMQ["RabbitMQ<br/>(Internal)"]
+    AzureSB["Azure Service Bus<br/>(External)"]
     
     Consumer["Consumer"]
     Handler["Event Handler"]
@@ -33,12 +34,15 @@ graph TB
     
     Outbox --> MassTransit
     MassTransit --> RabbitMQ
+    MassTransit --> AzureSB
     RabbitMQ --> Consumer
+    AzureSB --> Consumer
     Consumer --> Handler
     
     style Producer fill:#4A90E2
     style MassTransit fill:#7ED321
     style RabbitMQ fill:#F5A623
+    style AzureSB fill:#9B59B6
     style Consumer fill:#50E3C2
 ```
 
@@ -50,12 +54,53 @@ Publishes integration events via MassTransit.
 ```csharp
 public interface IIntegrationEventPublisher
 {
-    Task PublishAsync<T>(T integrationEvent, CancellationToken ct) where T : IntegrationEvent;
-    Task PublishAsync<T>(IEnumerable<T> integrationEvents, CancellationToken ct) where T : IntegrationEvent;
+    Task PublishAsync<T>(T integrationEvent, CancellationToken ct) 
+        where T : class, IIntegrationEventMarker;
+    
+    Task PublishAsync<T>(T integrationEvent, EventDestination destination, CancellationToken ct) 
+        where T : class, IIntegrationEventMarker;
 }
 ```
 
-### 2. **OutboxArchive**
+### 2. **EventDestination Enum**
+Specifies where events should be published:
+
+```csharp
+public enum EventDestination
+{
+    /// <summary>Internal events on RabbitMQ for intra-application communication.</summary>
+    Internal = 0,
+
+    /// <summary>External events on Azure Service Bus for inter-application integration.</summary>
+    External = 1,
+
+    /// <summary>Publish to both RabbitMQ and Azure Service Bus.</summary>
+    Both = 2
+}
+```
+
+### 3. **MassTransitMultiBusEventPublisher**
+Routes events to multiple buses based on destination:
+
+```csharp
+public sealed class MassTransitMultiBusEventPublisher : IIntegrationEventPublisher
+{
+    // Publishes to RabbitMQ, Azure Service Bus, or both
+    public Task PublishAsync<T>(T integrationEvent, EventDestination destination, CancellationToken ct)
+        where T : class, IIntegrationEventMarker
+    {
+        return destination switch
+        {
+            EventDestination.Internal => PublishToRabbitMq(integrationEvent, ct),
+            EventDestination.External => PublishToAzureServiceBus(integrationEvent, ct),
+            EventDestination.Both => PublishToBoth(integrationEvent, ct),
+            _ => throw new ArgumentOutOfRangeException(nameof(destination))
+        };
+    }
+}
+```
+
+### 4. **OutboxArchive**
 Archives outbox messages after processing.
 
 ```csharp
@@ -70,7 +115,7 @@ public class OutboxArchive
 }
 ```
 
-### 3. **OutboxArchiveGuard**
+### 5. **OutboxArchiveGuard**
 Protects archive integrity.
 
 ```csharp
@@ -80,7 +125,7 @@ public class OutboxArchiveGuard
 }
 ```
 
-### 4. **OutboxReplayService**
+### 6. **OutboxReplayService**
 Replays messages in case of error.
 
 ```csharp
@@ -147,7 +192,45 @@ builder.Services.AddScoped<OutboxReplayService>();
 
 ## 💡 Usage Examples
 
-### 1. Publish an Event
+### 1. Publish to Different Destinations
+
+```csharp
+public class OrderService
+{
+    private readonly IIntegrationEventPublisher _eventPublisher;
+    
+    public async Task CreateOrderAsync(CreateOrderDto dto, CancellationToken ct)
+    {
+        var order = new Order { /* ... */ };
+        
+        // Internal event - only RabbitMQ (intra-application)
+        var internalEvent = new OrderCreatedInternalEvent 
+        { 
+            OrderId = order.Id, 
+            /* ... */ 
+        };
+        await _eventPublisher.PublishAsync(internalEvent, EventDestination.Internal, ct);
+        
+        // External event - only Azure Service Bus (external integration)
+        var externalEvent = new OrderCreatedIntegrationEvent 
+        { 
+            OrderId = order.Id, 
+            /* ... */ 
+        };
+        await _eventPublisher.PublishAsync(externalEvent, EventDestination.External, ct);
+        
+        // Both - publish to both RabbitMQ and Azure Service Bus
+        var broadcastEvent = new OrderBroadcastEvent 
+        { 
+            OrderId = order.Id, 
+            /* ... */ 
+        };
+        await _eventPublisher.PublishAsync(broadcastEvent, EventDestination.Both, ct);
+    }
+}
+```
+
+### 2. Publish an Event
 
 ```csharp
 public class OrderService
@@ -182,7 +265,7 @@ public class OrderService
 }
 ```
 
-### 2. Consume an Event
+### 3. Consume an Event
 
 ```csharp
 public class OrderCreatedEventHandler : IConsumer<OrderCreatedEvent>
