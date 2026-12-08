@@ -10,12 +10,11 @@ namespace Egma.Technical.Messaging.Notifications;
 public static class NotificationServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers notification publishing services with destination support (internal/external).
-    /// Must be called after configuring MassTransit with RabbitMQ and Azure Service Bus.
+    /// Registers notification consumer configuration only.
+    /// The INotificationPublisher must be registered separately via NotificationPublisherFactory for MultiBus support.
     /// </summary>
     public static IServiceCollection AddNotificationPublishing(this IServiceCollection services)
     {
-        services.AddScoped<INotificationPublisher, NotificationPublisher>();
         services.AddScoped<INotificationConsumerConfigurator>(sp =>
             new NotificationConsumerConfigurator(
                 sp.GetRequiredService<IBusRegistrationConfigurator>(),

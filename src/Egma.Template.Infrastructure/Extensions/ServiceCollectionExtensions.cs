@@ -2,9 +2,7 @@ using MassTransit;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Refit;
 namespace Egma.Template.Infrastructure.Extensions;
 
@@ -21,7 +19,6 @@ using Technical.Database.Interceptors;
 using Technical.Messaging;
 using Technical.Messaging.Jobs;
 using Technical.Messaging.Notifications;
-using Technical.Observability;
 using Technical.Redis;
 using Database;
 using Database.Configurations.MassTransits;
@@ -81,7 +78,8 @@ public static class ServiceCollectionExtensions
 
         // Add Azure Service Bus options (optional)
         services.AddOptions<AzureServiceBusOptions>()
-            .Bind(configuration.GetSection(AzureServiceBusOptions.SectionName));
+            .Bind(configuration.GetSection(AzureServiceBusOptions.SectionName))
+            .ValidateDataAnnotations();
 
         services.AddHostedService<OutboxArchiveGuard>();
 
@@ -121,19 +119,31 @@ public static class ServiceCollectionExtensions
         });
 
         // SECONDARY BUS: Azure Service Bus (IAzureBus for external communication)
-        // NOTE: MassTransit.AzureServiceBus 8.5.5 is not available on NuGet stable
-        // This configuration is commented until we upgrade to a compatible version
-        // For now, using RabbitMQ as the fallback bus for EventDestination.External and EventDestination.Both
         services.AddMassTransit<IAzureBus>(configurator =>
         {
-            configurator.UsingRabbitMq((context, bus) =>
+            configurator.UsingAzureServiceBus((context, bus) =>
             {
-                var rabbitMq = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
-                bus.Host(rabbitMq.Host, rabbitMq.Port, rabbitMq.VirtualHost, host =>
+                var options = context.GetRequiredService<IOptions<AzureServiceBusOptions>>().Value;
+                var logger = context.GetRequiredService<ILogger<IServiceCollection>>();
+
+                // Check if connection string is configured and valid
+                var connectionString = options.ConnectionString?.Trim();
+                if (string.IsNullOrEmpty(connectionString) || 
+                    connectionString.Contains("[your-namespace]") ||
+                    connectionString.Contains("[your-key]"))
                 {
-                    host.Username(rabbitMq.Username);
-                    host.Password(rabbitMq.Password);
+                    logger.LogWarning("Azure Service Bus connection string is not configured or contains placeholders. Azure Service Bus will not be available.");
+                    return;
+                }
+
+                bus.Host(connectionString);
+                
+                // Configure queue endpoint for Azure Service Bus
+                bus.ReceiveEndpoint("queue.1", endpoint =>
+                {
+                    endpoint.ConfigureConsumers(context);
                 });
+                
                 bus.UseCorrelationFilters(context);
                 bus.ConfigureEndpoints(context);
             });
@@ -146,6 +156,9 @@ public static class ServiceCollectionExtensions
         
         // Register notification publishing and consumer configuration
         services.AddNotificationPublishing();
+        
+        // Register factory to resolve notifications with proper bus endpoint resolution
+        services.AddScoped<INotificationPublisher>(sp => NotificationPublisherFactory.Create(sp));
         
         // Register notification publishing job for Hangfire
         services.AddNotificationPublishingJob(configuration);
