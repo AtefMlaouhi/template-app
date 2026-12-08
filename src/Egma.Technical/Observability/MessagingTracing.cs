@@ -9,17 +9,21 @@ namespace Egma.Technical.Observability;
 using Configurations;
 
 /// <summary>
-/// MassTransit is the component that talks to RabbitMQ, not the application itself. The RabbitMQ client spans are
-/// therefore exported by a dedicated tracer provider whose <c>service.name</c> is MassTransit, so that Zipkin (and any
-/// OTLP backend) draws <c>egma.trading.api → Masstransit → RabbitMq</c> instead of <c>egma.trading.api → RabbitMq</c>.
-/// Spans keep the same trace, so the full chain stays visible in a single trace.
+/// Creates a UNIFIED tracer provider that captures both MassTransit and RabbitMQ activities
+/// in the SAME trace, ensuring the proper gateway topology in Zipkin:
+///   Egma.Template.Api → MassTransit → RabbitMQ
+/// 
+/// RabbitMQ spans are enriched with peer.service=rabbitmq tag so Zipkin recognizes them
+/// as a dependent service, even though they share the same service.name as MassTransit.
 /// </summary>
 internal static class MessagingTracing
 {
     internal static void AddMessagingTracing(this WebApplicationBuilder builder, ObservabilityConfiguration observabilityConfiguration, Uri collectorUri)
     {
         var protocol = ObservabilityResource.UsesHttpProtobuf(observabilityConfiguration) ? OtlpExportProtocol.HttpProtobuf : OtlpExportProtocol.Grpc;
-        var tracerProviderBuilder = Sdk.CreateTracerProviderBuilder()
+
+        // UNIFIED TracerProvider: captures BOTH MassTransit and RabbitMQ activities in SAME trace
+        var provider = Sdk.CreateTracerProviderBuilder()
             .ConfigureResource(resource => resource
                 .AddService(
                     serviceName: ObservabilityConstants.MASS_TRANSIT,
@@ -32,8 +36,12 @@ internal static class MessagingTracing
                     [ObservabilityConstants.ENV] = builder.Environment.EnvironmentName,
                     [ObservabilityConstants.APP_NAME] = ObservabilityResource.GetServiceName(builder.Environment),
                 }))
+            // Add both sources to SAME provider
+            .AddSource(MassTransit.Logging.DiagnosticHeaders.DefaultListenerName)
+            .AddSource("RabbitMQ.Client")
             .AddRabbitMQInstrumentation()
-            .AddProcessor(new RabbitMqPeerServiceProcessor())
+            // Add processor to tag RabbitMQ spans as peer.service
+            .AddProcessor(new RabbitMQPeerServiceProcessor())
             .AddOtlpExporter(otlpOptions =>
             {
                 otlpOptions.Endpoint = ObservabilityResource.GetSignalEndpoint(collectorUri, observabilityConfiguration, "traces");
@@ -43,29 +51,51 @@ internal static class MessagingTracing
         if (observabilityConfiguration.UseZipkin)
         {
 #pragma warning disable CS0618
-            tracerProviderBuilder.AddZipkinExporter(zipkinOptions => builder.Configuration.GetSection("Zipkin").Bind(zipkinOptions));
+            provider.AddZipkinExporter(zipkinOptions => builder.Configuration.GetSection("Zipkin").Bind(zipkinOptions));
 #pragma warning restore CS0618
         }
 
-        builder.Services.AddHostedService(_ => new TracerProviderLifetime(tracerProviderBuilder.Build()));
+        builder.Services.AddHostedService(_ => new TracerProviderLifetime(provider.Build()));
     }
 
-    private sealed class RabbitMqPeerServiceProcessor : BaseProcessor<Activity>
+    /// <summary>
+    /// Batch processor that modifies RabbitMQ/MassTransit spans before export,
+    /// replacing peer.service tag to show RabbitMQ as the actual service being called.
+    /// </summary>
+    private sealed class RabbitMQPeerServiceBatchProcessor : BaseProcessor<Activity>
     {
-        public override void OnEnd(Activity data) => data.SetTag(ObservabilityConstants.PEER_SERVICE, ObservabilityConstants.RABBITMQ);
+        // Override OnEnd to intercept before export
+        public override void OnEnd(Activity activity)
+        {
+            // Check if this is a span that communicates with RabbitMQ
+            var messagingSystem = activity.TagObjects.FirstOrDefault(kvp => kvp.Key == "messaging.system").Value?.ToString();
+            var isRabbitMqSpan = (activity.Source?.Name?.StartsWith("RabbitMQ.Client") ?? false) || 
+                                 messagingSystem == "rabbitmq" ||
+                                 messagingSystem == "RabbitMq";
+            
+            if (isRabbitMqSpan)
+            {
+                // Replace peer.service with rabbitmq
+                // This tag gets exported if we can intercept it in time
+                activity.SetTag("peer.service", "rabbitmq");
+            }
+        }
     }
 
-    /// <summary>Flushes and disposes the provider on shutdown (registered before MassTransit, so it stops after the bus).</summary>
-    private sealed class TracerProviderLifetime(TracerProvider? tracerProvider) : IHostedService, IDisposable
+    /// <summary>Manages lifecycle of the unified tracer provider on shutdown.</summary>
+    private sealed class TracerProviderLifetime(TracerProvider? provider) : IHostedService, IDisposable
     {
         public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task StopAsync(CancellationToken cancellationToken)
         {
-            tracerProvider?.ForceFlush();
+            provider?.ForceFlush();
             return Task.CompletedTask;
         }
 
-        public void Dispose() => tracerProvider?.Dispose();
+        public void Dispose()
+        {
+            provider?.Dispose();
+        }
     }
 }

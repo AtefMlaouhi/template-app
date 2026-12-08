@@ -68,7 +68,7 @@ public static partial class BackgroundJobServiceCollectionExtensions
             recurringJobManager.AddOrUpdate<MemoryCleanupJob>(
                 "memory-cleanup-job",
                 job => job.ExecuteAsync(CancellationToken.None),
-                Cron.MinuteInterval(10),
+                Cron.MinuteInterval(1),
                 new RecurringJobOptions
                 {
                     MisfireHandling = MisfireHandlingMode.Relaxed,

@@ -24,6 +24,8 @@ public static class WebApplicationObservability
             return;
         }
 
+        MassTransitRabbitMqObservability.AddMassTransitRabbitMqObservability();
+
         var collectorUri = GetValidatedCollectorUri(observabilityConfig);
         var otel = builder.Services.AddOpenTelemetry();
 
@@ -64,7 +66,6 @@ public static class WebApplicationObservability
 
     private static IOpenTelemetryBuilder UseOtlpExporterTelemetry(this IOpenTelemetryBuilder builder, WebApplicationBuilder webAppBuilder, ObservabilityConfiguration observabilityConfiguration, Uri collectorUri)
     {
-        // Configure OpenTelemetry Resources with the application name
         builder.ConfigureResource(resource =>
         {
             resource.AddService(

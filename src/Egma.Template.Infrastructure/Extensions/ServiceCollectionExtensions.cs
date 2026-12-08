@@ -2,6 +2,7 @@ using MassTransit;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging;
 using Refit;
 namespace Egma.Template.Infrastructure.Extensions;
 
@@ -16,6 +17,9 @@ using Technical.Configurations;
 using Technical.Correlation;
 using Technical.Database.Interceptors;
 using Technical.Messaging;
+using Technical.Messaging.Jobs;
+using Technical.Messaging.Notifications;
+using Technical.Observability;
 using Technical.Redis;
 using Database;
 using Database.Configurations.MassTransits;
@@ -94,6 +98,9 @@ public static class ServiceCollectionExtensions
             configurator.UsingRabbitMq((context, bus) =>
             {
                 var rabbitMq = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
+                var logger = context.GetRequiredService<ILogger<IServiceCollection>>();
+                logger.LogInformation("RabbitMQ Configuration: Host={Host}, Port={Port}, VirtualHost={VirtualHost}, Username={Username}", 
+                    rabbitMq.Host, rabbitMq.Port, rabbitMq.VirtualHost, rabbitMq.Username);
                 bus.Host(rabbitMq.Host, rabbitMq.Port, rabbitMq.VirtualHost, host =>
                 {
                     host.Username(rabbitMq.Username);
@@ -109,6 +116,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOutboxArchiveStore, MassTransitOutboxArchiveStore>();
         services.AddSingleton<IOutboxReplayMessageRegistry, OutboxReplayMessageRegistry>();
         services.AddScoped<OutboxReplayService>();
+        
+        // Register notification publishing and consumer configuration
+        services.AddNotificationPublishing();
+        
+        // Register notification publishing job for Hangfire
+        services.AddNotificationPublishingJob(configuration);
     }
 
     private static void AddExternalServices(this IServiceCollection services, IConfiguration configuration)
