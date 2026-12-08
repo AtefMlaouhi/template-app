@@ -9,29 +9,29 @@ The Observability module provides complete integration with OpenTelemetry, Seril
 ```mermaid
 graph TB
     Request["HTTP Request"]
-    
+  
     Logging["Serilog Logger"]
     Tracing["OpenTelemetry Tracing"]
     Metrics["Prometheus Metrics"]
-    
+  
     Elasticsearch["Elasticsearch"]
     Jaeger["Jaeger Tracing"]
     Prometheus["Prometheus"]
-    
+  
     Grafana["Grafana Dashboard"]
-    
+  
     Request --> Logging
     Request --> Tracing
     Request --> Metrics
-    
+  
     Logging --> Elasticsearch
     Tracing --> Jaeger
     Metrics --> Prometheus
-    
+  
     Elasticsearch --> Grafana
     Jaeger --> Grafana
     Prometheus --> Grafana
-    
+  
     style Request fill:#4A90E2
     style Logging fill:#7ED321
     style Tracing fill:#F5A623
@@ -42,6 +42,7 @@ graph TB
 ## 🔑 Key Components
 
 ### 1. **WebApplicationLogging**
+
 Serilog logging configuration.
 
 ```csharp
@@ -50,13 +51,14 @@ public static class WebApplicationLogging
     public static WebApplicationBuilder AddWebApplicationLogging(
         this WebApplicationBuilder builder,
         IConfiguration configuration);
-        
+      
     public static WebApplication UseWebApplicationLogging(
         this WebApplication app);
 }
 ```
 
 ### 2. **WebApplicationObservability**
+
 OpenTelemetry configuration.
 
 ```csharp
@@ -65,13 +67,14 @@ public static class WebApplicationObservability
     public static WebApplicationBuilder AddWebApplicationObservability(
         this WebApplicationBuilder builder,
         IConfiguration configuration);
-        
+      
     public static WebApplication UseWebApplicationObservability(
         this WebApplication app);
 }
 ```
 
 ### 3. **LogEnricherMiddleware**
+
 Enriches logs with request context.
 
 ```csharp
@@ -82,6 +85,7 @@ public class LogEnricherMiddleware
 ```
 
 ### 4. **MassTransit Observability**
+
 Unified tracing for MassTransit with both RabbitMQ and Azure Service Bus.
 
 **MassTransitRabbitMqObservability**: Tags MassTransit → RabbitMQ activities with peer.service and messaging metadata.
@@ -122,7 +126,6 @@ internal static void AddMassTransitAzureServiceBusObservability()
 ```
 
 ## 🚀 Configuration
-
 
 ### In Program.cs
 
@@ -196,27 +199,27 @@ app.Run();
 public class UserService
 {
     private readonly ILogger<UserService> _logger;
-    
+  
     public async Task<User> GetUserAsync(string userId, CancellationToken ct)
     {
         // Log at startup
         _logger.LogInformation("Retrieving user {UserId}", userId);
-        
+      
         try
         {
             var user = await _repository.GetAsync(userId, ct);
-            
+          
             if (user == null)
             {
                 // Log warning
                 _logger.LogWarning("User {UserId} not found", userId);
                 return null;
             }
-            
+          
             _logger.LogDebug("User {UserId} found with {PropertyCount} properties", 
                 userId, 
                 typeof(User).GetProperties().Length);
-            
+          
             return user;
         }
         catch (OperationCanceledException)
@@ -240,27 +243,27 @@ public class OrderService
 {
     private readonly ILogger<OrderService> _logger;
     private readonly ActivitySource _activitySource;
-    
+  
     public async Task<Order> CreateOrderAsync(CreateOrderDto dto, CancellationToken ct)
     {
         using var activity = _activitySource.StartActivity("CreateOrder");
-        
+      
         try
         {
             // Add tags for tracing
             activity?.SetTag("order.customerId", dto.CustomerId);
             activity?.SetTag("order.total", dto.Total);
-            
+          
             _logger.LogInformation("Creating order for {CustomerId}", dto.CustomerId);
-            
+          
             var order = new Order { /* ... */ };
-            
+          
             // Sub-operation
             using var saveActivity = _activitySource.StartActivity("SaveOrder");
             await _repository.SaveAsync(order, ct);
-            
+          
             activity?.SetTag("order.id", order.Id);
-            
+          
             return order;
         }
         catch (Exception ex)
@@ -281,32 +284,32 @@ public class OrderMetricsService
     private readonly Counter<int> _orderCreatedCounter;
     private readonly Histogram<double> _orderTotalHistogram;
     private readonly UpDownCounter<int> _activeOrdersCounter;
-    
+  
     public OrderMetricsService(IMeterFactory meterFactory)
     {
         var meter = meterFactory.Create("MyApp.Orders");
-        
+      
         _orderCreatedCounter = meter.CreateCounter<int>(
             "orders.created.total",
             description: "Total number of orders created");
-        
+      
         _orderTotalHistogram = meter.CreateHistogram<double>(
             "orders.total.histogram",
             unit: "$",
             description: "Distribution of order amounts");
-        
+      
         _activeOrdersCounter = meter.CreateUpDownCounter<int>(
             "orders.active.count",
             description: "Number of active orders");
     }
-    
+  
     public void RecordOrderCreated(Order order)
     {
         _orderCreatedCounter.Add(1, new KeyValuePair<string, object?>("category", order.Category));
         _orderTotalHistogram.Record(order.Total);
         _activeOrdersCounter.Add(1);
     }
-    
+  
     public void RecordOrderCompleted()
     {
         _activeOrdersCounter.Add(-1);
@@ -320,7 +323,7 @@ public class OrderMetricsService
 public class OrderProcessingService
 {
     private readonly ILogger<OrderProcessingService> _logger;
-    
+  
     public async Task ProcessOrderAsync(string orderId, CancellationToken ct)
     {
         // Enrich log context
@@ -333,11 +336,11 @@ public class OrderProcessingService
         {
             // These properties will be included in all logs from this scope
             _logger.LogInformation("Processing started");
-            
+          
             try
             {
                 await _repository.UpdateAsync(orderId, ct);
-                
+              
                 _logger.LogInformation("Processing completed successfully");
             }
             catch (Exception ex)
@@ -357,44 +360,44 @@ public class DatabaseQueryMonitor
 {
     private readonly ILogger<DatabaseQueryMonitor> _logger;
     private readonly ActivitySource _activitySource;
-    
+  
     public async Task<T> MonitoredQueryAsync<T>(
         Func<CancellationToken, Task<T>> queryFunc,
         string queryName,
         CancellationToken ct)
     {
         using var activity = _activitySource.StartActivity($"Query: {queryName}");
-        
+      
         var sw = Stopwatch.StartNew();
-        
+      
         try
         {
             var result = await queryFunc(ct);
-            
+          
             sw.Stop();
-            
+          
             if (sw.ElapsedMilliseconds > 500)
             {
                 _logger.LogWarning(
                     "Slow query detected: {QueryName} in {Duration}ms",
                     queryName,
                     sw.ElapsedMilliseconds);
-                
+              
                 activity?.SetStatus(ActivityStatusCode.Ok);
                 activity?.SetTag("db.slow_query", true);
             }
-            
+          
             return result;
         }
         catch (Exception ex)
         {
             sw.Stop();
             activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-            
+          
             _logger.LogError(ex, "Error running query {QueryName} after {Duration}ms",
                 queryName,
                 sw.ElapsedMilliseconds);
-            
+          
             throw;
         }
     }
@@ -403,14 +406,15 @@ public class DatabaseQueryMonitor
 
 ## 📊 Logging Levels
 
-| Level | Usage | Example |
-|---|---|---|
-| **Fatal** | Critical error | No database |
-| **Error** | Error | Validation failed |
-| **Warning** | Warning | Cache miss, retry |
-| **Information** | Normal event | User created |
-| **Debug** | Diagnostic | Variable values |
-| **Verbose** | Very detailed | Each step |
+
+| Level           | Usage          | Example           |
+| ----------------- | ---------------- | ------------------- |
+| **Fatal**       | Critical error | No database       |
+| **Error**       | Error          | Validation failed |
+| **Warning**     | Warning        | Cache miss, retry |
+| **Information** | Normal event   | User created      |
+| **Debug**       | Diagnostic     | Variable values   |
+| **Verbose**     | Very detailed  | Each step         |
 
 ## 🎯 Logging Strategies
 
@@ -460,6 +464,7 @@ await eventPublisher.PublishAsync(evt, EventDestination.Both, ct);
 ```
 
 **Tags applied by observability**:
+
 - `peer.service`: Identifies which service (RabbitMq, Azure Service Bus)
 - `messaging.system`: Protocol (rabbitmq, azure_service_bus)
 - `messaging.transport`: Friendly name (RabbitMQ, Azure Service Bus)
@@ -471,6 +476,7 @@ await eventPublisher.PublishAsync(evt, EventDestination.Both, ct);
 
 **Trace visualization in Zipkin/Jaeger**:
 Both RabbitMQ and Azure Service Bus appear as separate nodes in the dependency graph, allowing you to:
+
 - See which bus each message goes through
 - Identify latency at each stage
 - Detect failures in either bus independently
@@ -532,10 +538,10 @@ public async Task CreateOrder_LogsCorrectly()
     // Arrange
     var loggerMock = new Mock<ILogger<OrderService>>();
     var service = new OrderService(loggerMock.Object);
-    
+  
     // Act
     await service.CreateOrderAsync(new CreateOrderDto { /* ... */ }, CancellationToken.None);
-    
+  
     // Assert
     loggerMock.Verify(x => x.Log(
         LogLevel.Information,
@@ -562,5 +568,5 @@ public async Task CreateOrder_LogsCorrectly()
 
 ---
 
-**Last Updated**: December 2024  
+**Last Updated**: December 2024
 **Version**: 1.0.0

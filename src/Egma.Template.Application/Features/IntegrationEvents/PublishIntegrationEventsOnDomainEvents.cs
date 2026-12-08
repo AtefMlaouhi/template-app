@@ -4,6 +4,7 @@ using Egma.Technical.Abstractions.Messaging.DomainEvents;
 using Egma.Technical.Abstractions.Messaging.Publisher;
 using Contract.IntegrationEvents;
 using Domain.Items.Events;
+using Egma.Technical.Abstractions.Messaging;
 
 /// <summary>
 /// Single place deciding which domain events leave the process, and in which shape. Published through the MassTransit
@@ -15,8 +16,14 @@ internal sealed class PublishIntegrationEventsOnDomainEvents(IIntegrationEventPu
     IDomainEventHandler<ItemUpdated>,
     IDomainEventHandler<ItemDeleted>
 {
-    public Task Handle(ItemCreated domainEvent, CancellationToken cancellationToken)
-        => publisher.PublishAsync(new ItemCreatedIntegrationEvent(domainEvent.ItemId.Value, domainEvent.Name), cancellationToken);
+    public async Task Handle(ItemCreated domainEvent, CancellationToken cancellationToken)
+    {
+        var @event = new ItemCreatedIntegrationEvent(domainEvent.ItemId.Value, domainEvent.Name);
+        
+        await publisher.PublishAsync(@event, cancellationToken);
+        await publisher.PublishAsync(@event, EventDestination.External, cancellationToken);
+        await publisher.PublishAsync(@event, EventDestination.Both, cancellationToken);
+    }
 
     public Task Handle(ItemUpdated domainEvent, CancellationToken cancellationToken)
         => publisher.PublishAsync(new ItemUpdatedIntegrationEvent(domainEvent.ItemId.Value, domainEvent.Name), cancellationToken);

@@ -108,8 +108,6 @@ public static class ServiceCollectionExtensions
             {
                 var rabbitMq = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
                 var logger = context.GetRequiredService<ILogger<IServiceCollection>>();
-                logger.LogInformation("RabbitMQ Configuration: Host={Host}, Port={Port}, VirtualHost={VirtualHost}, Username={Username}", 
-                    rabbitMq.Host, rabbitMq.Port, rabbitMq.VirtualHost, rabbitMq.Username);
                 bus.Host(rabbitMq.Host, rabbitMq.Port, rabbitMq.VirtualHost, host =>
                 {
                     host.Username(rabbitMq.Username);
@@ -125,43 +123,20 @@ public static class ServiceCollectionExtensions
         // SECONDARY BUS: Azure Service Bus (IAzureBus for external communication)
         // NOTE: MassTransit.AzureServiceBus 8.5.5 is not available on NuGet stable
         // This configuration is commented until we upgrade to a compatible version
-        // For now, using RabbitMQ as the default bus
+        // For now, using RabbitMQ as the fallback bus for EventDestination.External and EventDestination.Both
         services.AddMassTransit<IAzureBus>(configurator =>
         {
-            var azureOptions = configuration.GetSection(AzureServiceBusOptions.SectionName).Get<AzureServiceBusOptions>();
-            if (azureOptions?.ConnectionString != null)
+            configurator.UsingRabbitMq((context, bus) =>
             {
-                var logger = services.BuildServiceProvider().GetRequiredService<ILogger<IServiceCollection>>();
-                logger.LogWarning("Azure Service Bus is configured but MassTransit.AzureServiceBus is not available. Using RabbitMQ as fallback.");
-                // TODO: Configure Azure Service Bus when MassTransit.AzureServiceBus 8.5.5+ is available
-                // For now, configure a simple RabbitMQ instance for the secondary bus
-                configurator.UsingRabbitMq((context, bus) =>
+                var rabbitMq = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
+                bus.Host(rabbitMq.Host, rabbitMq.Port, rabbitMq.VirtualHost, host =>
                 {
-                    var rabbitMq = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
-                    bus.Host(rabbitMq.Host, rabbitMq.Port, rabbitMq.VirtualHost, host =>
-                    {
-                        host.Username(rabbitMq.Username);
-                        host.Password(rabbitMq.Password);
-                    });
-                    bus.UseCorrelationFilters(context);
-                    bus.ConfigureEndpoints(context);
+                    host.Username(rabbitMq.Username);
+                    host.Password(rabbitMq.Password);
                 });
-            }
-            else
-            {
-                // If no Azure config, configure with placeholder
-                configurator.UsingRabbitMq((context, bus) =>
-                {
-                    var rabbitMq = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
-                    bus.Host(rabbitMq.Host, rabbitMq.Port, rabbitMq.VirtualHost, host =>
-                    {
-                        host.Username(rabbitMq.Username);
-                        host.Password(rabbitMq.Password);
-                    });
-                    bus.UseCorrelationFilters(context);
-                    bus.ConfigureEndpoints(context);
-                });
-            }
+                bus.UseCorrelationFilters(context);
+                bus.ConfigureEndpoints(context);
+            });
         });
 
         services.AddScoped<IIntegrationEventPublisher, MassTransitMultiBusEventPublisher>();
