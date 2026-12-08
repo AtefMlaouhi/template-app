@@ -1,21 +1,21 @@
 # 📚 Egma.Technical
 
-**Egma.Technical** is an ASP.NET Core library providing a comprehensive suite of technical components to build robust, secure, and observable enterprise applications.
+**Egma.Technical** est une bibliothèque ASP.NET Core fournie une suite complète de composants techniques pour construire des applications d'entreprise robustes, sécurisées et observable.
 
-## 🎯 Objective
+## 🎯 Objectif
 
-Provide a solid and reusable foundation with:
-- ✅ Authentication & Authorization
-- ✅ Application Health Management (Health Checks)
-- ✅ Logging & Observability
-- ✅ Redis Cache
-- ✅ Distributed Messaging (MassTransit)
-- ✅ Exception Management
-- ✅ Database with Interception
-- ✅ Scheduled Tasks (Hangfire)
-- ✅ Request Traceability (Correlation)
+Fournir une base solide et réutilisable avec :
+- ✅ Authentification & Autorisation
+- ✅ Gestion de la Santé de l'Application (Health Checks)
+- ✅ Logging & Observabilité
+- ✅ Cache Redis
+- ✅ Messagerie distribuée (MassTransit)
+- ✅ Gestion des Exceptions
+- ✅ Base de Données avec Interception
+- ✅ Tâches planifiées (Hangfire)
+- ✅ Traçabilité des requêtes (Correlation)
 
-## 📊 General Architecture
+## 📊 Architecture Générale
 
 ```mermaid
 graph TB
@@ -50,37 +50,37 @@ graph TB
     style EF fill:#50E3C2
 ```
 
-## 🗂️ Project Structure
+## 🗂️ Structure du Projet
 
 ```
 Egma.Technical/
-├── Abstractions/          # Interfaces and contracts
+├── Abstractions/          # Interfaces et contrats
 │   ├── Behaviors/         # MediatR behaviors
-│   ├── BusinessRules/     # Business validations
-│   ├── ExternalServices/  # External services
-│   ├── Messaging/         # Messaging contracts
-│   ├── Repositories/      # Repository interfaces
+│   ├── BusinessRules/     # Validations métier
+│   ├── ExternalServices/  # Services externes
+│   ├── Messaging/         # Contrats de messagerie
+│   ├── Repositories/      # Interfaces repository
 │   └── Tenants/           # Multi-tenancy
-├── Authorizations/        # Authentication & Authorization
-├── Configurations/        # Configuration options
-├── Correlation/           # Context correlation for traceability
-├── Database/              # Entity Framework interceptors
+├── Authorizations/        # Authentification & Autorisation
+├── Configurations/        # Options de configuration
+├── Correlation/           # Context correlation pour traçabilité
+├── Database/              # Intercepteurs Entity Framework
 ├── Domain/                # Domain Core
-├── Exceptions/            # Global exception handling
-├── Extensions/            # Extension methods
+├── Exceptions/            # Gestion des exceptions globales
+├── Extensions/            # Méthodes d'extension
 ├── Health/                # Health Checks
-├── Http/                  # HTTP Extensions & Endpoints
-├── Jobs/                  # Hangfire for scheduled tasks
+├── Http/                  # Extensions HTTP & Endpoints
+├── Jobs/                  # Hangfire pour tâches planifiées
 ├── Logging/               # Serilog & Elasticsearch
 ├── Messaging/             # MassTransit & Outbox
-├── Middlewares/           # ASP.NET Core middlewares
+├── Middlewares/           # Middlewares ASP.NET Core
 ├── Observability/         # OpenTelemetry
-├── Redis/                 # Redis Cache
+├── Redis/                 # Cache Redis
 ├── Swagger/               # Swagger/OpenAPI
-└── Documentation/         # 📄 Complete documentation
+└── Documentation/         # 📄 Documentation complète
 ```
 
-## 🚀 Quick Start
+## 🚀 Démarrage Rapide
 
 ### Installation
 
@@ -88,51 +88,51 @@ Egma.Technical/
 dotnet add package Egma.Technical
 ```
 
-### Basic Configuration
+### Configuration de Base
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-// Add Egma.Technical services
+// Ajouter les services Egma.Technical
 builder.Services.AddEgmaTechnical(builder.Configuration);
 
 var app = builder.Build();
 
-// Configure pipelines
+// Configurer les pipelines
 app.UseEgmaTechnical();
 
 app.Run();
 ```
 
-## 📖 Feature Documentation
+## 📖 Documentation des Fonctionnalités
 
-### 📚 Access Complete Documentation
+### 📚 Accès à la Documentation Complète
 
-👉 **[Complete Documentation Index](./Documentation/INDEX.md)** - Start here!
+👉 **[Index de Documentation Complet](./Documentation/INDEX.md)** - Commencez ici!
 
 ### Core Features
 
-| Feature | Description | Documentation |
+| Fonctionnalité | Description | Documentation |
 |---|---|---|
-| 🔐 **Authorization** | OAuth2, OIDC authentication and role/permission-based authorization | [Authorization.md](./Documentation/Authorization.md) |
-| ❤️ **Health Checks** | Application health monitoring and dependency checks | [HealthChecks.md](./Documentation/HealthChecks.md) |
-| 🔴 **Redis Cache** | Distributed caching with Redis | [Redis.md](./Documentation/Redis.md) |
-| 🗄️ **Database** | Entity Framework Core with interception and performance | [Database.md](./Documentation/Database.md) |
-| 📨 **Messaging** | MassTransit for distributed messaging | [Messaging.md](./Documentation/Messaging.md) |
-| ⏰ **Background Jobs** | Hangfire for scheduled and asynchronous tasks | [BackgroundJobs.md](./Documentation/BackgroundJobs.md) |
+| 🔐 **Authorization** | Authentification OAuth2, OIDC et autorisation basée sur les rôles/permissions | [Authorization.md](./Documentation/Authorization.md) |
+| ❤️ **Health Checks** | Surveillance de la santé de l'application et de ses dépendances | [HealthChecks.md](./Documentation/HealthChecks.md) |
+| 🔴 **Redis Cache** | Mise en cache distribuée avec Redis | [Redis.md](./Documentation/Redis.md) |
+| 🗄️ **Database** | Entity Framework Core avec interception et performance | [Database.md](./Documentation/Database.md) |
+| 📨 **Messaging** | MassTransit pour la messagerie distribuée | [Messaging.md](./Documentation/Messaging.md) |
+| ⏰ **Background Jobs** | Hangfire pour les tâches planifiées et asynchrones | [BackgroundJobs.md](./Documentation/BackgroundJobs.md) |
 | 📊 **Observability** | OpenTelemetry, Logging, Tracing | [Observability.md](./Documentation/Observability.md) |
-| 🔗 **Correlation** | Distributed request traceability | [Correlation.md](./Documentation/Correlation.md) |
-| ⚠️ **Exception Handling** | Centralized exception handling | [ExceptionHandling.md](./Documentation/ExceptionHandling.md) |
+| 🔗 **Correlation** | Traçabilité distribuée des requêtes | [Correlation.md](./Documentation/Correlation.md) |
+| ⚠️ **Exception Handling** | Gestion centralisée des exceptions | [ExceptionHandling.md](./Documentation/ExceptionHandling.md) |
 | 🧪 **Testing** | Redis Health Checks test coverage | [RedisHealthCheckTests.md](../../docs/REDIS_HEALTH_CHECK_TESTS.md) |
 
-## 📋 Requirements
+## 📋 Configuration Requise
 
 ### Minimum
 - .NET 10.0+
 - SQL Server / PostgreSQL
-- (Optional) Redis 6.0+
+- (Optionnel) Redis 6.0+
 
-### Recommended
+### Recommandé
 - .NET 10.0+
 - PostgreSQL 14+
 - Redis 7.0+
@@ -166,9 +166,9 @@ app.Run();
 }
 ```
 
-## 🎓 Usage Examples
+## 🎓 Exemples d'Utilisation
 
-### Use Redis Cache
+### Utiliser le Cache Redis
 
 ```csharp
 public class UserService
@@ -194,13 +194,13 @@ public class UserService
 }
 ```
 
-### Check Application Health
+### Vérifier la Santé de l'Application
 
 ```bash
 curl http://localhost:5000/q/healthy
 ```
 
-Response:
+Réponse:
 ```json
 {
   "status": "Healthy",
@@ -212,14 +212,14 @@ Response:
 }
 ```
 
-### Use MassTransit Messaging
+### Utiliser la Messagerie MassTransit
 
 ```csharp
 public class OrderCreatedEventHandler : IConsumer<OrderCreatedEvent>
 {
     public async Task Consume(ConsumeContext<OrderCreatedEvent> context)
     {
-        // Process event
+        // Traiter l'événement
         await context.Publish(new OrderConfirmedEvent { OrderId = context.Message.OrderId });
     }
 }
@@ -227,51 +227,51 @@ public class OrderCreatedEventHandler : IConsumer<OrderCreatedEvent>
 
 ## 🧪 Tests
 
-All components are tested with:
-- **XUnit** for unit tests
-- **NSubstitute** for mocks
-- **100% code coverage** of critical paths
+Tous les composants sont testés avec :
+- **XUnit** pour les tests unitaires
+- **NSubstitute** pour les mocks
+- **100% code coverage** des chemins critiques
 
 ```bash
-# Run all tests
+# Exécuter tous les tests
 dotnet test
 
-# Redis Health Checks only
+# Tests Redis Health Checks seulement
 dotnet test --filter "RedisHealthCheckTests"
 ```
 
-## 📈 Performance & Optimization
+## 📈 Performance & Optimisation
 
 ### Health Checks
-- ⚡ Optimized timeout: 500ms per service
-- 🎯 Endpoint validation before PING
-- 🔄 Proper cancellation handling
+- ⚡ Timeout optimisé: 500ms par service
+- 🎯 Validation d'endpoints avant PING
+- 🔄 Gestion correcte des cancellations
 
 ### Redis
-- 💾 Distributed caching from 1KB to several MB
-- 🔑 Keys with automatic TTL
-- 🛡️ Memory management
+- 💾 Mise en cache distribuée de 1KB à plusieurs MB
+- 🔑 Clés avec TTL automatique
+- 🛡️ Gestion de la mémoire
 
 ### Database
-- 📊 Performance interception and logging
-- 🎯 Slow query detection
-- 🔍 Detailed diagnostics
+- 📊 Interception et logging des performances
+- 🎯 Détection des requêtes lentes
+- 🔍 Diagnostic détaillé
 
-## 🔐 Security
+## 🔐 Sécurité
 
-- ✅ OAuth2 / OIDC by default
-- ✅ Decoupled authorization policies
-- ✅ Input validation
-- ✅ Configurable CORS
-- ✅ Secrets managed via configuration
+- ✅ OAuth2 / OIDC par défaut
+- ✅ Authorization policies découplées
+- ✅ Validation des entrées
+- ✅ CORS configurable
+- ✅ Secrets gérés via configuration
 
 ## 🤝 Contribution
 
-Contributions are welcome! See [CONTRIBUTING.md](../../CONTRIBUTING.md)
+Les contributions sont bienvenues ! Consulter [CONTRIBUTING.md](../../CONTRIBUTING.md)
 
-## 📄 License
+## 📄 Licence
 
-MIT License - See [LICENSE](../../LICENSE)
+MIT License - Voir [LICENSE](../../LICENSE)
 
 ## 📞 Support
 
@@ -281,6 +281,6 @@ MIT License - See [LICENSE](../../LICENSE)
 
 ---
 
-**Last Updated**: December 2024  
+**Dernière mise à jour**: Décembre 2024  
 **Version**: 1.0.0  
-**Status**: ✅ Production Ready
+**Statut**: ✅ Production Ready

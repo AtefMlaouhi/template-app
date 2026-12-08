@@ -32,7 +32,6 @@
     <PackageReference Include="HtmlAgilityPack" />
     <PackageReference Include="MassTransit" />
     <PackageReference Include="MassTransit.Abstractions" />
-    <PackageReference Include="Azure.Messaging.ServiceBus" />
     <PackageReference Include="Scrutor" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
