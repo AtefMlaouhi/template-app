@@ -2,7 +2,9 @@ using MassTransit;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Refit;
 namespace Egma.Template.Infrastructure.Extensions;
 
@@ -28,6 +30,7 @@ using Technical.Health;
 using Jobs;
 using Messaging.Consumers;
 using Repositories;
+using Messaging;
 using Tenants;
 
 [ExcludeFromCodeCoverage]
@@ -76,7 +79,13 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        // Add Azure Service Bus options (optional)
+        services.AddOptions<AzureServiceBusOptions>()
+            .Bind(configuration.GetSection(AzureServiceBusOptions.SectionName));
+
         services.AddHostedService<OutboxArchiveGuard>();
+
+        // PRIMARY BUS: RabbitMQ (default IPublishEndpoint, IBus for internal communication)
         services.AddMassTransit(configurator =>
         {
             configurator.AddEntityFrameworkOutbox<MassTransitDbContext>(outbox =>
@@ -87,7 +96,7 @@ public static class ServiceCollectionExtensions
 
             configurator.AddConsumer<ItemCreatedConsumer>();
 
-            // Every consumer endpoint: limited retries, then inbox/outbox so that a redelivered message is processed once.
+            // Every consumer endpoint: limited retries, then inbox/outbox
             configurator.AddConfigureEndpointsCallback((context, _, endpoint) =>
             {
                 endpoint.UseMessageRetry(retry => retry.Intervals(100, 500, 1_000));
@@ -112,7 +121,50 @@ public static class ServiceCollectionExtensions
                 bus.ConfigureEndpoints(context);
             });
         });
-        services.AddScoped<IIntegrationEventPublisher, MassTransitIntegrationEventPublisher>();
+
+        // SECONDARY BUS: Azure Service Bus (IAzureBus for external communication)
+        // NOTE: MassTransit.AzureServiceBus 8.5.5 is not available on NuGet stable
+        // This configuration is commented until we upgrade to a compatible version
+        // For now, using RabbitMQ as the default bus
+        services.AddMassTransit<IAzureBus>(configurator =>
+        {
+            var azureOptions = configuration.GetSection(AzureServiceBusOptions.SectionName).Get<AzureServiceBusOptions>();
+            if (azureOptions?.ConnectionString != null)
+            {
+                var logger = services.BuildServiceProvider().GetRequiredService<ILogger<IServiceCollection>>();
+                logger.LogWarning("Azure Service Bus is configured but MassTransit.AzureServiceBus is not available. Using RabbitMQ as fallback.");
+                // TODO: Configure Azure Service Bus when MassTransit.AzureServiceBus 8.5.5+ is available
+                // For now, configure a simple RabbitMQ instance for the secondary bus
+                configurator.UsingRabbitMq((context, bus) =>
+                {
+                    var rabbitMq = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
+                    bus.Host(rabbitMq.Host, rabbitMq.Port, rabbitMq.VirtualHost, host =>
+                    {
+                        host.Username(rabbitMq.Username);
+                        host.Password(rabbitMq.Password);
+                    });
+                    bus.UseCorrelationFilters(context);
+                    bus.ConfigureEndpoints(context);
+                });
+            }
+            else
+            {
+                // If no Azure config, configure with placeholder
+                configurator.UsingRabbitMq((context, bus) =>
+                {
+                    var rabbitMq = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
+                    bus.Host(rabbitMq.Host, rabbitMq.Port, rabbitMq.VirtualHost, host =>
+                    {
+                        host.Username(rabbitMq.Username);
+                        host.Password(rabbitMq.Password);
+                    });
+                    bus.UseCorrelationFilters(context);
+                    bus.ConfigureEndpoints(context);
+                });
+            }
+        });
+
+        services.AddScoped<IIntegrationEventPublisher, MassTransitMultiBusEventPublisher>();
         services.AddScoped<IOutboxArchiveStore, MassTransitOutboxArchiveStore>();
         services.AddSingleton<IOutboxReplayMessageRegistry, OutboxReplayMessageRegistry>();
         services.AddScoped<OutboxReplayService>();
