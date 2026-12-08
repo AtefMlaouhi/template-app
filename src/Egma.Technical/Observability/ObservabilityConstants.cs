@@ -9,6 +9,7 @@ public static class ObservabilityConstants
     internal const string ZIPKIN = "ZIPKIN";
     internal const string KEYCLOAK = "KEYCLOAK";
     internal const string RABBITMQ = "RabbitMq";
+    internal const string AZURE_SERVICE_BUS = "Azure Service Bus";
     internal const string MASS_TRANSIT = "Masstransit";
     internal const string HANGFIRE = "Hangfire";
 

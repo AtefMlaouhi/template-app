@@ -9,12 +9,13 @@ namespace Egma.Technical.Observability;
 using Configurations;
 
 /// <summary>
-/// Creates a UNIFIED tracer provider that captures both MassTransit and RabbitMQ activities
+/// Creates a UNIFIED tracer provider that captures MassTransit, RabbitMQ, and Azure Service Bus activities
 /// in the SAME trace, ensuring the proper gateway topology in Zipkin:
-///   Egma.Template.Api → MassTransit → RabbitMQ
+///   Egma.Template.Api → MassTransit → RabbitMQ (Internal)
+///   Egma.Template.Api → MassTransit → Azure Service Bus (External)
 /// 
-/// RabbitMQ spans are enriched with peer.service=rabbitmq tag so Zipkin recognizes them
-/// as a dependent service, even though they share the same service.name as MassTransit.
+/// RabbitMQ and Azure Service Bus spans are enriched with peer.service tags so Zipkin recognizes them
+/// as dependent services, even though they share the same service.name as MassTransit.
 /// </summary>
 internal static class MessagingTracing
 {
@@ -22,7 +23,7 @@ internal static class MessagingTracing
     {
         var protocol = ObservabilityResource.UsesHttpProtobuf(observabilityConfiguration) ? OtlpExportProtocol.HttpProtobuf : OtlpExportProtocol.Grpc;
 
-        // UNIFIED TracerProvider: captures BOTH MassTransit and RabbitMQ activities in SAME trace
+        // UNIFIED TracerProvider: captures MassTransit, RabbitMQ, and Azure Service Bus activities in SAME trace
         var provider = Sdk.CreateTracerProviderBuilder()
             .ConfigureResource(resource => resource
                 .AddService(
@@ -36,12 +37,13 @@ internal static class MessagingTracing
                     [ObservabilityConstants.ENV] = builder.Environment.EnvironmentName,
                     [ObservabilityConstants.APP_NAME] = ObservabilityResource.GetServiceName(builder.Environment),
                 }))
-            // Add both sources to SAME provider
+            // Add sources for MassTransit, RabbitMQ, and Azure Service Bus to SAME provider
             .AddSource(MassTransit.Logging.DiagnosticHeaders.DefaultListenerName)
             .AddSource("RabbitMQ.Client")
+            .AddSource("Azure.Messaging.ServiceBus")
             .AddRabbitMQInstrumentation()
-            // Add processor to tag RabbitMQ spans as peer.service
-            .AddProcessor(new RabbitMQPeerServiceBatchProcessor())
+            // Add processor to tag RabbitMQ and Azure Service Bus spans as peer services
+            .AddProcessor(new MessagingPeerServiceBatchProcessor())
             .AddOtlpExporter(otlpOptions =>
             {
                 otlpOptions.Endpoint = ObservabilityResource.GetSignalEndpoint(collectorUri, observabilityConfiguration, "traces");
@@ -59,25 +61,37 @@ internal static class MessagingTracing
     }
 
     /// <summary>
-    /// Batch processor that modifies RabbitMQ/MassTransit spans before export,
-    /// replacing peer.service tag to show RabbitMQ as the actual service being called.
+    /// Batch processor that modifies messaging spans before export,
+    /// replacing peer.service tag to show RabbitMQ or Azure Service Bus as the actual service being called.
     /// </summary>
-    private sealed class RabbitMQPeerServiceBatchProcessor : BaseProcessor<Activity>
+    private sealed class MessagingPeerServiceBatchProcessor : BaseProcessor<Activity>
     {
         // Override OnEnd to intercept before export
         public override void OnEnd(Activity activity)
         {
-            // Check if this is a span that communicates with RabbitMQ
+            // Check if this is a span that communicates with messaging systems
             var messagingSystem = activity.TagObjects.FirstOrDefault(kvp => kvp.Key == "messaging.system").Value?.ToString();
+            var messagingTransport = activity.TagObjects.FirstOrDefault(kvp => kvp.Key == "messaging.transport").Value?.ToString();
+            
             var isRabbitMqSpan = (activity.Source?.Name?.StartsWith("RabbitMQ.Client") ?? false) || 
                                  messagingSystem == "rabbitmq" ||
-                                 messagingSystem == "RabbitMq";
+                                 messagingSystem == "RabbitMq" ||
+                                 messagingTransport == "RabbitMQ";
+            
+            var isAzureServiceBusSpan = (activity.Source?.Name?.StartsWith("Azure.Messaging.ServiceBus") ?? false) || 
+                                        messagingSystem == "azure_service_bus" ||
+                                        messagingSystem == "Azure Service Bus" ||
+                                        messagingTransport == "Azure Service Bus";
             
             if (isRabbitMqSpan)
             {
-                // Replace peer.service with rabbitmq
-                // This tag gets exported if we can intercept it in time
-                activity.SetTag("peer.service", "rabbitmq");
+                // Replace peer.service with rabbitmq for RabbitMQ spans
+                activity.SetTag("peer.service", ObservabilityConstants.RABBITMQ);
+            }
+            else if (isAzureServiceBusSpan)
+            {
+                // Replace peer.service with Azure Service Bus for Azure Service Bus spans
+                activity.SetTag("peer.service", ObservabilityConstants.AZURE_SERVICE_BUS);
             }
         }
     }
@@ -99,3 +113,4 @@ internal static class MessagingTracing
         }
     }
 }
+

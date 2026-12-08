@@ -25,6 +25,7 @@ public static class WebApplicationObservability
         }
 
         MassTransitRabbitMqObservability.AddMassTransitRabbitMqObservability();
+        MassTransitAzureServiceBusObservability.AddMassTransitAzureServiceBusObservability();
 
         var collectorUri = GetValidatedCollectorUri(observabilityConfig);
         var otel = builder.Services.AddOpenTelemetry();
