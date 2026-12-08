@@ -36,6 +36,7 @@ public static class WebApplicationObservability
         if (observabilityConfig.ExportTraces)
         {
             builder.AddMessagingTracing(observabilityConfig, collectorUri);
+            builder.AddHangfireTracingProvider(observabilityConfig, collectorUri);
         }
     }
 
@@ -206,6 +207,7 @@ public static class WebApplicationObservability
             traceBuilder.AddRedisInstrumentation();
             traceBuilder.AddSource(MassTransit.Logging.DiagnosticHeaders.DefaultListenerName);
             // RabbitMQ client spans are exported under the MassTransit service (see MessagingTracing).
+            // Hangfire job spans are exported via dedicated tracer provider (see HangfireTracing).
 
             if (observabilityConfiguration.UseZipkin)
             {

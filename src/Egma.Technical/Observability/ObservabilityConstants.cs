@@ -10,6 +10,7 @@ public static class ObservabilityConstants
     internal const string KEYCLOAK = "KEYCLOAK";
     internal const string RABBITMQ = "RabbitMq";
     internal const string MASS_TRANSIT = "Masstransit";
+    internal const string HANGFIRE = "Hangfire";
 
     // Tag keys
     internal const string PEER_SERVICE = "peer.service";

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Egma.Technical.Correlation;
 using Egma.Technical.Jobs;
 using Egma.Technical.Jobs.MemoryManagement;
+using Egma.Technical.Observability;
 
 namespace Egma.Technical.Extensions;
 
@@ -32,6 +33,7 @@ public static partial class BackgroundJobServiceCollectionExtensions
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
             .UseFilter(new CorrelationJobFilter())
+            .AddHangfireObservability()
             .UseSqlServerStorage(connectionString, new SqlServerStorageOptions
             {
                 SchemaName = "hangfire",
