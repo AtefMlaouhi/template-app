@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Hosting;
 using Refit;
 namespace Egma.Template.Infrastructure.Extensions;
 
@@ -39,7 +40,7 @@ public static class ServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(configuration);
         builder.Services.Configure<AppOptions>(configuration.GetSection(AppOptions.ConfigurationSectionKey));
-        builder.Services.AddMessaging(configuration);
+        builder.Services.AddMessaging(configuration, builder.Environment);
         builder.Services.AddExternalServices(configuration);
         builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
         builder.Services.AddRedis(configuration);
@@ -69,7 +70,7 @@ public static class ServiceCollectionExtensions
         }
     }
 
-    private static void AddMessaging(this IServiceCollection services, IConfiguration configuration)
+    private static void AddMessaging(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         services.AddOptions<RabbitMqOptions>()
             .Bind(configuration.GetSection(RabbitMqOptions.SectionName))
@@ -121,26 +122,32 @@ public static class ServiceCollectionExtensions
         // SECONDARY BUS: Azure Service Bus (IAzureBus for external communication)
         services.AddMassTransit<IAzureBus>(configurator =>
         {
+            var connectionString = configuration[$"{AzureServiceBusOptions.SectionName}:ConnectionString"]?.Trim();
+            var isConfigured = !string.IsNullOrEmpty(connectionString)
+                && !connectionString.Contains("[your-namespace]")
+                && !connectionString.Contains("[your-key]");
+
+            if (isConfigured)
+                configurator.ConfigureHealthCheckOptions(options => options.Name = "azure-service-bus");
+
             configurator.UsingAzureServiceBus((context, bus) =>
             {
-                var options = context.GetRequiredService<IOptions<AzureServiceBusOptions>>().Value;
                 var logger = context.GetRequiredService<ILogger<IServiceCollection>>();
 
-                // Check if connection string is configured and valid
-                var connectionString = options.ConnectionString?.Trim();
-                if (string.IsNullOrEmpty(connectionString) || 
-                    connectionString.Contains("[your-namespace]") ||
-                    connectionString.Contains("[your-key]"))
+                if (!isConfigured)
                 {
                     logger.LogWarning("Azure Service Bus connection string is not configured or contains placeholders. Azure Service Bus will not be available.");
                     return;
                 }
 
-                bus.Host(connectionString);
+                var options = context.GetRequiredService<IOptions<AzureServiceBusOptions>>().Value;
+                var useEmulator = bus.ConfigureAzureServiceBusHost(options, environment);
                 
                 // Configure queue endpoint for Azure Service Bus
                 bus.ReceiveEndpoint("queue.1", endpoint =>
                 {
+                    if (useEmulator)
+                        endpoint.ConfigureEmulatorQueue();
                     endpoint.ConfigureConsumers(context);
                 });
                 

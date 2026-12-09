@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Reflection;
+
 namespace Egma.Technical.Tests.Jobs;
 
 using Egma.Technical.Jobs;
@@ -22,6 +25,38 @@ public class MemoryManagementServiceTests
 
         // Assert
         Assert.NotNull(service);
+    }
+
+    [Fact]
+    public async Task AnalyzeAndCleanMemoryAsync_LogsWarningWhenManagedMemoryIsHigh()
+    {
+        using var process = Process.GetCurrentProcess();
+        var readings = new Queue<long>([10, 600L * 1024 * 1024]);
+        var logger = new RecordingLogger();
+        var service = new MemoryManagementService(logger, () => process, readings.Dequeue);
+
+        await service.AnalyzeAndCleanMemoryAsync(CancellationToken.None);
+
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task AnalyzeAndCleanMemoryAsync_LogsAndRethrowsUnexpectedFailure()
+    {
+        using var process = Process.GetCurrentProcess();
+        var failure = new InvalidOperationException("Logging failed");
+        var logger = new RecordingLogger(level =>
+        {
+            if (level == LogLevel.Information)
+                throw failure;
+        });
+        var service = new MemoryManagementService(logger, () => process, () => 1);
+
+        var actual = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.AnalyzeAndCleanMemoryAsync(CancellationToken.None));
+
+        Assert.Same(failure, actual);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error && entry.Exception == failure);
     }
 
     [Fact]
@@ -70,6 +105,38 @@ public class MemoryManagementServiceTests
         // At least one memory metric should be non-zero
         Assert.True(stats.WorkingSetBytes > 0 || stats.PrivateMemoryBytes > 0 || stats.ManagedMemoryBytes > 0,
             "At least one memory metric should be greater than 0");
+    }
+
+    [Fact]
+    public void GetMemoryStatistics_LogsAndRethrowsProcessFailure()
+    {
+        using var process = Process.GetCurrentProcess();
+        var failure = new InvalidOperationException("Process unavailable");
+        var calls = 0;
+        var logger = new RecordingLogger();
+        var service = new MemoryManagementService(
+            logger,
+            () => ++calls == 1 ? process : throw failure,
+            () => 1);
+
+        var actual = Assert.Throws<InvalidOperationException>(() => service.GetMemoryStatistics());
+
+        Assert.Same(failure, actual);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error && entry.Exception == failure);
+    }
+
+    [Fact]
+    public void GetMemoryStatistics_ReportsZeroBytesFreedWhenManagedMemoryExceedsPreviousWorkingSet()
+    {
+        using var process = Process.GetCurrentProcess();
+        var service = new MemoryManagementService(
+            new RecordingLogger(),
+            () => process,
+            () => long.MaxValue);
+
+        var statistics = service.GetMemoryStatistics();
+
+        Assert.Equal(0, statistics.BytesFreed);
     }
 
     [Fact]
@@ -197,5 +264,42 @@ public class MemoryManagementServiceTests
 
         // Act & Assert - should not throw, operation should complete or be cancelled
         await service.AnalyzeAndCleanMemoryAsync(cts.Token);
+    }
+
+    [Fact]
+    public void TrimWorkingSet_HandlesCurrentPlatform()
+    {
+        using var process = Process.GetCurrentProcess();
+        MemoryManagementService.TrimWorkingSet(process, isWindows: true, _ => true);
+        MemoryManagementService.TrimWorkingSet(process, isWindows: true);
+        var trimWorkingSet = typeof(MemoryManagementService).GetMethod(
+            "TrimWorkingSet",
+            BindingFlags.NonPublic | BindingFlags.Static,
+            binder: null,
+            types: [typeof(Process)],
+            modifiers: null);
+
+        Assert.NotNull(trimWorkingSet);
+        trimWorkingSet.Invoke(null, [process]);
+    }
+
+    private sealed class RecordingLogger(Action<LogLevel>? onLog = null) : ILogger<MemoryManagementService>
+    {
+        public List<(LogLevel Level, Exception? Exception)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Entries.Add((logLevel, exception));
+            onLog?.Invoke(logLevel);
+        }
     }
 }

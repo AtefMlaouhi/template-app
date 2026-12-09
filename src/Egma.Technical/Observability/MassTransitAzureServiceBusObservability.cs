@@ -18,7 +18,7 @@ internal static class MassTransitAzureServiceBusObservability
     /// Registers a global ActivityListener that tags MassTransit activities with Azure Service Bus metadata.
     /// Call this once during application startup in WebApplicationBuilder configuration.
     /// </summary>
-    internal static void AddMassTransitAzureServiceBusObservability()
+    internal static ActivityListener AddMassTransitAzureServiceBusObservability()
     {
         var listener = new ActivityListener
         {
@@ -37,6 +37,7 @@ internal static class MassTransitAzureServiceBusObservability
         };
 
         ActivitySource.AddActivityListener(listener);
+        return listener;
     }
 
     /// <summary>

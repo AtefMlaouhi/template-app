@@ -1,13 +1,90 @@
 using Egma.Template.Infrastructure.Extensions;
 using Egma.Template.Infrastructure.Messaging;
+using MassTransit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Hosting;
 
 namespace Egma.Template.Infrastructure.Tests.Configuration;
 
 public class AzureServiceBusConfigurationTests
 {
+    [Theory]
+    [InlineData(false, "Localhost")]
+    [InlineData(false, "Development")]
+    [InlineData(false, "Production")]
+    [InlineData(true, "Localhost")]
+    [InlineData(true, "localhost")]
+    public async Task ConfigureAzureServiceBusHost_UsesSeparateClientsOnlyForEmulator(bool emulator, string environmentName)
+    {
+        var bus = Substitute.For<IServiceBusBusFactoryConfigurator>();
+        var options = new AzureServiceBusOptions
+        {
+            ConnectionString = "Endpoint=sb://localhost;SharedAccessKeyName=test;SharedAccessKey=dGVzdA==;"
+                + $"UseDevelopmentEmulator={emulator};"
+        };
+        ServiceBusHostSettings? settings = null;
+        bus.When(configurator => configurator.Host(Arg.Any<ServiceBusHostSettings>()))
+            .Do(call => settings = call.Arg<ServiceBusHostSettings>());
+
+        var environment = Substitute.For<IHostEnvironment>();
+        environment.EnvironmentName.Returns(environmentName);
+        var emulatorConfigured = bus.ConfigureAzureServiceBusHost(options, environment);
+
+        Assert.Equal(emulator, emulatorConfigured);
+        Assert.NotNull(settings);
+        Assert.Equal("localhost", settings.ServiceUri.Host);
+        if (emulator)
+        {
+            Assert.NotNull(settings.ServiceBusClient);
+            Assert.NotNull(settings.ServiceBusAdministrationClient);
+            await settings.ServiceBusClient.DisposeAsync();
+        }
+        else
+        {
+            Assert.Null(settings.ServiceBusClient);
+            Assert.Null(settings.ServiceBusAdministrationClient);
+            Assert.Equal(options.ConnectionString, settings.ConnectionString);
+        }
+    }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Staging")]
+    [InlineData("Production")]
+    public void ConfigureAzureServiceBusHost_RejectsEmulatorOutsideLocalhost(string environmentName)
+    {
+        var bus = Substitute.For<IServiceBusBusFactoryConfigurator>();
+        var options = new AzureServiceBusOptions
+        {
+            ConnectionString = "Endpoint=sb://localhost;SharedAccessKeyName=test;SharedAccessKey=dGVzdA==;UseDevelopmentEmulator=true;"
+        };
+        var environment = Substitute.For<IHostEnvironment>();
+        environment.EnvironmentName.Returns(environmentName);
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => bus.ConfigureAzureServiceBusHost(options, environment));
+
+        Assert.Contains("only allowed in the Localhost environment", exception.Message);
+        bus.DidNotReceive().Host(Arg.Any<ServiceBusHostSettings>());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(65536)]
+    public void AzureServiceBusOptions_RejectsInvalidEmulatorManagementPort(int port)
+    {
+        var services = new ServiceCollection();
+        services.AddOptions<AzureServiceBusOptions>()
+            .Configure(options => options.EmulatorManagementPort = port)
+            .ValidateDataAnnotations();
+        using var provider = services.BuildServiceProvider();
+
+        Assert.Throws<OptionsValidationException>(
+            () => provider.GetRequiredService<IOptions<AzureServiceBusOptions>>().Value);
+    }
+
     [Fact]
     public void AddAzureServiceBusOptions_BindsConfigurationCorrectly()
     {

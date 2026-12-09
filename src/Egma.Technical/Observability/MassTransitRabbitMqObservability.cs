@@ -18,7 +18,7 @@ internal static class MassTransitRabbitMqObservability
     /// Registers a global ActivityListener that tags MassTransit activities with RabbitMQ metadata.
     /// Call this once during application startup in WebApplicationBuilder configuration.
     /// </summary>
-    internal static void AddMassTransitRabbitMqObservability()
+    internal static ActivityListener AddMassTransitRabbitMqObservability()
     {
         var listener = new ActivityListener
         {
@@ -37,6 +37,7 @@ internal static class MassTransitRabbitMqObservability
         };
 
         ActivitySource.AddActivityListener(listener);
+        return listener;
     }
 
     /// <summary>

@@ -92,7 +92,7 @@ Unified tracing for MassTransit with both RabbitMQ and Azure Service Bus.
 
 ```csharp
 // Automatically registered in WebApplicationObservability.AddTelemetry()
-internal static void AddMassTransitRabbitMqObservability()
+internal static ActivityListener AddMassTransitRabbitMqObservability()
 {
     // ActivityListener that enriches traces with RabbitMQ context
     // - Tags: peer.service=RabbitMq, messaging.system=rabbitmq
@@ -104,7 +104,7 @@ internal static void AddMassTransitRabbitMqObservability()
 
 ```csharp
 // Automatically registered in WebApplicationObservability.AddTelemetry()
-internal static void AddMassTransitAzureServiceBusObservability()
+internal static ActivityListener AddMassTransitAzureServiceBusObservability()
 {
     // ActivityListener that enriches traces with Azure Service Bus context
     // - Tags: peer.service=Azure Service Bus, messaging.system=azure_service_bus

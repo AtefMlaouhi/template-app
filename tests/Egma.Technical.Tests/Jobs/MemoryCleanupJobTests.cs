@@ -3,6 +3,7 @@ namespace Egma.Technical.Tests.Jobs;
 using Egma.Technical.Jobs;
 using Egma.Technical.Jobs.MemoryManagement;
 using Microsoft.Extensions.Logging;
+using NSubstitute.Core;
 using NSubstitute;
 using Xunit;
 
@@ -69,7 +70,8 @@ public class MemoryCleanupJobTests
     public async Task ExecuteAsync_HandlesCancellation_GracefullyWhenCancelled()
     {
         // Arrange
-        var job = new MemoryCleanupJob(_mockMemoryService, _logger);
+        var logger = CreateLogger();
+        var job = new MemoryCleanupJob(_mockMemoryService, logger);
         var cts = new CancellationTokenSource();
         cts.Cancel();
 
@@ -79,52 +81,111 @@ public class MemoryCleanupJobTests
 
         // Act & Assert - should not throw, operation should handle cancellation
         await job.ExecuteAsync(cts.Token);
+
+        var log = Assert.Single(GetLogCalls(logger), call =>
+            call.GetArguments()[2]?.ToString()?.Contains("Memory cleanup cancelled", StringComparison.Ordinal) == true);
+        Assert.Equal(LogLevel.Information, log.GetArguments()[0]);
     }
 
     [Fact]
     public async Task ExecuteAsync_LogsStartMessage_BeforeExecution()
     {
         // Arrange
-        var mockLogger = Substitute.For<ILogger<MemoryCleanupJob>>();
-        var job = new MemoryCleanupJob(_mockMemoryService, mockLogger);
+        var logger = CreateLogger();
+        var job = new MemoryCleanupJob(_mockMemoryService, logger);
+        var startWasLoggedBeforeAnalysis = false;
 
         _mockMemoryService
             .AnalyzeAndCleanMemoryAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.CompletedTask);
+            .Returns(_ =>
+            {
+                startWasLoggedBeforeAnalysis = GetLogCalls(logger)
+                    .Any(call => call.GetArguments()[2]?.ToString()?.Contains(
+                        "Scheduled memory cleanup started",
+                        StringComparison.Ordinal) == true);
+                return Task.CompletedTask;
+            });
 
         // Act
         await job.ExecuteAsync(CancellationToken.None);
 
-        // Assert - Verify service was called
+        // Assert
+        Assert.True(startWasLoggedBeforeAnalysis);
         await _mockMemoryService
             .Received(1)
             .AnalyzeAndCleanMemoryAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ExecuteAsync_LogsCompletionMessage_AfterSuccessfulExecution()
+    public async Task ExecuteAsync_LogsFinalStatistics_AfterSuccessfulExecution()
     {
-        // Arrange
-        var job = new MemoryCleanupJob(_mockMemoryService, _logger);
-
+        var logger = CreateLogger();
+        var job = new MemoryCleanupJob(_mockMemoryService, logger);
+        var statistics = new MemoryStatistics
+        {
+            WorkingSetBytes = 12L * 1024 * 1024,
+            PrivateMemoryBytes = 8L * 1024 * 1024,
+            ManagedMemoryBytes = 5L * 1024 * 1024,
+            BytesFreed = 2L * 1024 * 1024
+        };
         _mockMemoryService
             .AnalyzeAndCleanMemoryAsync(Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
+        _mockMemoryService.GetMemoryStatistics().Returns(statistics);
 
-        // Act
         await job.ExecuteAsync(CancellationToken.None);
 
-        // Assert
-        await _mockMemoryService
-            .Received(1)
-            .AnalyzeAndCleanMemoryAsync(Arg.Any<CancellationToken>());
+        var logs = GetLogCalls(logger);
+        Assert.Equal(2, logs.Count);
+        Assert.All(logs, call => Assert.Equal(LogLevel.Information, call.GetArguments()[0]));
+        var finalStatistics = GetLogState(logs[1]);
+        Assert.Contains(finalStatistics, value => value.Key == "WorkingSetMB" && Equals(value.Value, 12L));
+        Assert.Contains(finalStatistics, value => value.Key == "PrivateMemoryMB" && Equals(value.Value, 8L));
+        Assert.Contains(finalStatistics, value => value.Key == "ManagedMemoryMB" && Equals(value.Value, 5L));
+        Assert.Contains(finalStatistics, value => value.Key == "FreedMB" && Equals(value.Value, 2L));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SkipsFinalStatisticsWhenTheyAreUnavailable()
+    {
+        var logger = CreateLogger();
+        var job = new MemoryCleanupJob(_mockMemoryService, logger);
+        _mockMemoryService
+            .AnalyzeAndCleanMemoryAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+        _mockMemoryService.GetMemoryStatistics().Returns((MemoryStatistics)null!);
+
+        await job.ExecuteAsync(CancellationToken.None);
+
+        var log = Assert.Single(GetLogCalls(logger));
+        Assert.Contains("Scheduled memory cleanup started", log.GetArguments()[2]?.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_LogsAndRethrowsStatisticsFailure()
+    {
+        var logger = CreateLogger();
+        var job = new MemoryCleanupJob(_mockMemoryService, logger);
+        var failure = new InvalidOperationException("Statistics unavailable");
+        _mockMemoryService
+            .AnalyzeAndCleanMemoryAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+        _mockMemoryService.GetMemoryStatistics().Returns(_ => throw failure);
+
+        var actual = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => job.ExecuteAsync(CancellationToken.None));
+
+        Assert.Same(failure, actual);
+        var log = Assert.Single(GetLogCalls(logger), call => call.GetArguments()[0] is LogLevel.Error);
+        Assert.Same(failure, log.GetArguments()[3]);
     }
 
     [Fact]
     public async Task ExecuteAsync_LogsErrorMessage_WhenExceptionThrown()
     {
         // Arrange
-        var job = new MemoryCleanupJob(_mockMemoryService, _logger);
+        var logger = CreateLogger();
+        var job = new MemoryCleanupJob(_mockMemoryService, logger);
         var expectedException = new InvalidOperationException("Test error");
 
         _mockMemoryService
@@ -132,7 +193,11 @@ public class MemoryCleanupJobTests
             .Returns(Task.FromException(expectedException));
 
         // Act & Assert - Exception should be caught and logged
-        await Assert.ThrowsAsync<InvalidOperationException>(() => job.ExecuteAsync(CancellationToken.None));
+        var actual = await Assert.ThrowsAsync<InvalidOperationException>(() => job.ExecuteAsync(CancellationToken.None));
+
+        Assert.Same(expectedException, actual);
+        var log = Assert.Single(GetLogCalls(logger), call => call.GetArguments()[0] is LogLevel.Error);
+        Assert.Same(expectedException, log.GetArguments()[3]);
     }
 
     [Fact]
@@ -184,4 +249,17 @@ public class MemoryCleanupJobTests
         // Assert - successful async execution
         Assert.True(task.IsCompletedSuccessfully);
     }
+
+    private static ILogger<MemoryCleanupJob> CreateLogger()
+    {
+        var logger = Substitute.For<ILogger<MemoryCleanupJob>>();
+        logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
+        return logger;
+    }
+
+    private static List<ICall> GetLogCalls(ILogger logger) =>
+        logger.ReceivedCalls().Where(call => call.GetMethodInfo().Name == nameof(ILogger.Log)).ToList();
+
+    private static IEnumerable<KeyValuePair<string, object?>> GetLogState(ICall call) =>
+        Assert.IsAssignableFrom<IEnumerable<KeyValuePair<string, object?>>>(call.GetArguments()[2]);
 }

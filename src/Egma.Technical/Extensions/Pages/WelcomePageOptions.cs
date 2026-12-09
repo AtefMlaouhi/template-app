@@ -12,6 +12,7 @@ public class WelcomePageOptions
 
     public PartialPageOptions JobsOptions { get; set; }
     public PartialPageOptions HealthinessOptions { get; set; }
+    public PartialPageOptions HealthinessDetailsOptions { get; set; }
 
 }
 

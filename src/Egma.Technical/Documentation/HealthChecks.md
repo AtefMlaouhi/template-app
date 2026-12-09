@@ -80,6 +80,27 @@ public class RedisHealthCheck : IHealthCheck
 }
 ```
 
+#### Azure Service Bus
+
+The secondary MassTransit bus registers an `azure-service-bus` health check when
+`Messaging:AzureServiceBus:ConnectionString` is configured. Null, empty,
+whitespace-only values and the `[your-namespace]` / `[your-key]` placeholders
+do not register this check.
+
+The check reports the MassTransit bus and receive endpoint status without opening
+a separate connection. It is included in the existing health and readiness endpoints.
+
+The Azure Service Bus emulator is only allowed when the host environment is
+`Localhost`. In that environment, append `UseDevelopmentEmulator=true` to the
+connection string. Enabling this flag in any other environment, including
+`Development`, causes an explicit configuration error; use a real Azure Service Bus
+namespace there. The application uses the connection string endpoint for AMQP
+(normally `sb://localhost`, port 5672) and a separate HTTP administration client on
+port 5300. Set `Messaging:AzureServiceBus:EmulatorManagementPort` if that port is
+mapped differently. These settings do not change production Azure connections.
+In emulator mode, the bus queue and `queue.1` use a one-hour message TTL and
+auto-delete-on-idle interval to respect emulator limits.
+
 ### 3. **DetailedHealthCheckResponseWriter**
 Response formatter with enriched details.
 

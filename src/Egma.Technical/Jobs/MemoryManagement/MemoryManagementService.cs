@@ -10,13 +10,25 @@ namespace Egma.Technical.Jobs.MemoryManagement;
 public partial class MemoryManagementService : IMemoryManagementService
 {
     private readonly ILogger<MemoryManagementService> _logger;
+    private readonly Func<Process> _getCurrentProcess;
+    private readonly Func<long> _getManagedMemory;
     private long _lastWorkingSet;
     private long _lastPrivateMemory;
 
     public MemoryManagementService(ILogger<MemoryManagementService> logger)
+        : this(logger, Process.GetCurrentProcess, () => GC.GetTotalMemory(false))
+    {
+    }
+
+    internal MemoryManagementService(
+        ILogger<MemoryManagementService> logger,
+        Func<Process> getCurrentProcess,
+        Func<long> getManagedMemory)
     {
         _logger = logger;
-        var process = Process.GetCurrentProcess();
+        _getCurrentProcess = getCurrentProcess;
+        _getManagedMemory = getManagedMemory;
+        var process = _getCurrentProcess();
         _lastWorkingSet = process.WorkingSet64;
         _lastPrivateMemory = process.PrivateMemorySize64;
     }
@@ -27,7 +39,7 @@ public partial class MemoryManagementService : IMemoryManagementService
 
         try
         {
-            var beforeManagedMemory = GC.GetTotalMemory(false);
+            var beforeManagedMemory = _getManagedMemory();
             var beforeHeapSize = GC.GetGCMemoryInfo().HeapSizeBytes;
 
             LogAnalysisStarted(_logger, beforeManagedMemory / 1024 / 1024, beforeHeapSize / 1024 / 1024);
@@ -53,7 +65,7 @@ public partial class MemoryManagementService : IMemoryManagementService
             sw.Stop();
 
             // Analyze results
-            var afterManagedMemory = GC.GetTotalMemory(false);
+            var afterManagedMemory = _getManagedMemory();
             var afterHeapSize = GC.GetGCMemoryInfo().HeapSizeBytes;
 
             var managedMemoryFreed = beforeManagedMemory - afterManagedMemory;
@@ -96,9 +108,9 @@ public partial class MemoryManagementService : IMemoryManagementService
 
         try
         {
-            var managedMemory = GC.GetTotalMemory(false);
+            var managedMemory = _getManagedMemory();
             var heapSize = GC.GetGCMemoryInfo().HeapSizeBytes;
-            var process = Process.GetCurrentProcess();
+            var process = _getCurrentProcess();
             var workingSet = process.WorkingSet64;
 
             sw.Stop();
@@ -128,16 +140,18 @@ public partial class MemoryManagementService : IMemoryManagementService
     /// Note: This operation is only available on Windows via P/Invoke.
     /// </summary>
     private static void TrimWorkingSet(Process process)
+        => TrimWorkingSet(process, RuntimeInformation.IsOSPlatform(OSPlatform.Windows));
+
+    internal static void TrimWorkingSet(Process process, bool isWindows)
+        => TrimWorkingSet(process, isWindows, TrimProcessWorkingSet);
+
+    internal static void TrimWorkingSet(Process process, bool isWindows, Func<Process, bool> trimProcessWorkingSet)
     {
         try
         {
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            if (isWindows)
             {
-                // Mark unused memory as available on Windows
-                PInvoke.SetProcessWorkingSetSize(
-                    process.Handle,
-                    new IntPtr(-1),
-                    new IntPtr(-1));
+                trimProcessWorkingSet(process);
             }
         }
         catch (Exception)
@@ -145,6 +159,12 @@ public partial class MemoryManagementService : IMemoryManagementService
             // Ignore trimming errors (may fail depending on permissions)
         }
     }
+
+    private static bool TrimProcessWorkingSet(Process process) =>
+        PInvoke.SetProcessWorkingSetSize(
+            process.Handle,
+            new IntPtr(-1),
+            new IntPtr(-1));
 
     // LoggerMessage methods for performance (CA1848 compliance)
 

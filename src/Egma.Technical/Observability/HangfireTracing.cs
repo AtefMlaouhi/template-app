@@ -78,7 +78,7 @@ internal static class HangfireTracing
 /// </summary>
 internal sealed class HangfireObservabilityFilter : IServerFilter
 {
-    private static readonly ActivitySource ActivitySource = new ActivitySource("Hangfire.Jobs");
+    private static readonly ActivitySource ActivitySource = new("Hangfire.Jobs");
 
     /// <summary>Hangfire server filter for creating OpenTelemetry spans on job execution.</summary>
     public void OnPerforming(PerformingContext context)

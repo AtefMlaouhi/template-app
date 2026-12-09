@@ -14,4 +14,10 @@ public sealed class AzureServiceBusOptions
     /// Format: "Endpoint=sb://[namespace].servicebus.windows.net/;SharedAccessKeyName=[key-name];SharedAccessKey=[key-value]"
     /// </summary>
     public string? ConnectionString { get; set; }
+
+    /// <summary>
+    /// HTTP administration port used only with UseDevelopmentEmulator=true.
+    /// </summary>
+    [Range(1, 65535)]
+    public int EmulatorManagementPort { get; set; } = 5300;
 }

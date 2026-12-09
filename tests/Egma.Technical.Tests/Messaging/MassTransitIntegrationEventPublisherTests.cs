@@ -1,3 +1,4 @@
+using Egma.Technical.Abstractions.Messaging;
 using Egma.Technical.Abstractions.Messaging.Publisher;
 using Egma.Technical.Messaging;
 using MassTransit;
@@ -52,6 +53,48 @@ public class MassTransitIntegrationEventPublisherTests
 
         Assert.Equal(cancellation.Token, exception.CancellationToken);
         await endpoint.Received(1).Publish(message, cancellation.Token);
+    }
+
+    [Theory]
+    [InlineData(EventDestination.Internal)]
+    [InlineData(EventDestination.Both)]
+    public async Task PublishAsync_WithSupportedDestinationPublishes(EventDestination destination)
+    {
+        var endpoint = Substitute.For<IPublishEndpoint>();
+        var message = new IntegrationEvent(Guid.NewGuid());
+
+        await new MassTransitIntegrationEventPublisher(endpoint)
+            .PublishAsync(message, destination, CancellationToken.None);
+
+        await endpoint.Received(1).Publish(message, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task PublishAsync_WithExternalDestinationThrows()
+    {
+        var endpoint = Substitute.For<IPublishEndpoint>();
+        var message = new IntegrationEvent(Guid.NewGuid());
+
+        var exception = await Assert.ThrowsAsync<NotSupportedException>(
+            () => new MassTransitIntegrationEventPublisher(endpoint)
+                .PublishAsync(message, EventDestination.External, CancellationToken.None));
+
+        Assert.Contains("MultiBus", exception.Message);
+        Assert.Empty(endpoint.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task PublishAsync_WithInvalidDestinationThrows()
+    {
+        var endpoint = Substitute.For<IPublishEndpoint>();
+        var message = new IntegrationEvent(Guid.NewGuid());
+
+        var exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => new MassTransitIntegrationEventPublisher(endpoint)
+                .PublishAsync(message, (EventDestination)99, CancellationToken.None));
+
+        Assert.Equal("destination", exception.ParamName);
+        Assert.Empty(endpoint.ReceivedCalls());
     }
 
     public sealed record IntegrationEvent(Guid Id) : IIntegrationEventMarker;

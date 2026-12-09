@@ -59,6 +59,12 @@ internal static class HtmlWelcomePageBuilder
             description.AppendChild(htmlNode);
         }
 
+        if (options.HealthinessDetailsOptions != null)
+        {
+            var htmlNode = HtmlNode.CreateNode(GetPartContent(part, options.HealthinessDetailsOptions));
+            description.AppendChild(htmlNode);
+        }
+
         var footer = doc.GetElementbyId("footer") ?? throw new InvalidOperationException("The 'footer' element was not found in the HTML template.");
         footer.InnerHtml = $"&copy;ENGIE Global Markets ({DateTime.Now.Year})";
         index.Content = doc.DocumentNode.OuterHtml;

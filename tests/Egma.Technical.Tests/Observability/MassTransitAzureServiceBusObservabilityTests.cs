@@ -3,140 +3,115 @@ using Egma.Technical.Observability;
 
 namespace Egma.Technical.Tests.Observability;
 
+[Collection("Transport observability listeners")]
 public class MassTransitAzureServiceBusObservabilityTests
 {
     [Fact]
-    public void AddMassTransitAzureServiceBusObservability_RegistersActivityListener()
+    public void AddMassTransitAzureServiceBusObservability_RegistersListener()
     {
-        // This method registers a global ActivityListener
-        // We cannot easily test this directly, but we can verify it doesn't throw on first call
-        // Note: Calling it multiple times will throw InvalidOperationException
-        try
-        {
-            MassTransitAzureServiceBusObservability.AddMassTransitAzureServiceBusObservability();
-        }
-        catch (InvalidOperationException ex)
-        {
-            // This is expected if the listener is already registered in a previous test
-            Assert.Contains("listener", ex.Message, StringComparison.OrdinalIgnoreCase);
-        }
-    }
+        using var activity = StartActivity("MassTransit", "send");
 
-    [Fact]
-    public void AddMassTransitAzureServiceBusObservability_CanBeCalledWithoutErrors()
-    {
-        // Even if it throws due to already registered listener, it should not cause issues
-        try
-        {
-            MassTransitAzureServiceBusObservability.AddMassTransitAzureServiceBusObservability();
-        }
-        catch (InvalidOperationException)
-        {
-            // Expected in test environment if listener already registered
-        }
-    }
-
-    [Fact]
-    public void MassTransitActivity_Tags_AreEnrichedWithServiceMetadata()
-    {
-        // Create a test activity to verify enrichment logic would work
-        var source = new ActivitySource("MassTransit");
-        using var activity = source.StartActivity("Send");
-        
-        Assert.NotNull(activity);
-        Assert.Equal("MassTransit", activity.Source.Name);
-        Assert.Equal("Send", activity.OperationName);
-    }
-
-    [Fact]
-    public void AzureServiceBusActivity_IsRecognizedByListener()
-    {
-        // Create a test activity to verify listener would recognize it
-        var source = new ActivitySource("Azure.Messaging.ServiceBus");
-        using var activity = source.StartActivity("ReceiveMessage");
-        
-        Assert.NotNull(activity);
-        Assert.Equal("Azure.Messaging.ServiceBus", activity.Source.Name);
-    }
-
-    [Theory]
-    [InlineData("Send")]
-    [InlineData("Publish")]
-    [InlineData("Receive")]
-    [InlineData("Consume")]
-    public void ActivityOperationNames_AreRecognizable(string operationName)
-    {
-        var source = new ActivitySource("MassTransit");
-        using var activity = source.StartActivity(operationName);
-        
-        Assert.NotNull(activity);
-        Assert.Equal(operationName, activity.OperationName);
-    }
-
-    [Fact]
-    public void ObservabilityConstants_DefinesExpectedValues()
-    {
-        Assert.NotNull(ObservabilityConstants.AZURE_SERVICE_BUS);
-        Assert.NotEmpty(ObservabilityConstants.AZURE_SERVICE_BUS);
-        Assert.Equal("Azure Service Bus", ObservabilityConstants.AZURE_SERVICE_BUS);
-    }
-
-    [Fact]
-    public void MassTransitSourceName_IsCorrect()
-    {
-        var source1 = new ActivitySource("MassTransit");
-        var source2 = new ActivitySource("MassTransit");
-        
-        Assert.Equal(source1.Name, source2.Name);
-        Assert.Equal("MassTransit", source1.Name);
-    }
-
-    [Fact]
-    public void AzureMessagingSourceName_IsCorrect()
-    {
-        var source1 = new ActivitySource("Azure.Messaging.ServiceBus");
-        var source2 = new ActivitySource("Azure.Messaging.ServiceBus");
-        
-        Assert.Equal(source1.Name, source2.Name);
-        Assert.Equal("Azure.Messaging.ServiceBus", source1.Name);
+        Assert.Equal(ObservabilityConstants.AZURE_SERVICE_BUS, activity.GetTagItem(ObservabilityConstants.PEER_SERVICE));
     }
 
     [Theory]
     [InlineData("send", "send")]
-    [InlineData("Send", "send")]
-    [InlineData("SEND", "send")]
     [InlineData("publish", "publish")]
-    [InlineData("Publish", "publish")]
     [InlineData("consume", "receive")]
-    [InlineData("Consume", "receive")]
     [InlineData("receive", "receive")]
-    [InlineData("Receive", "receive")]
-    public void OperationNameNormalization_IsConsistent(string input, string expected)
+    [InlineData("UnmatchedOperation", null)]
+    public void MassTransitActivity_EnrichesOperation(string operationName, string? expectedOperation)
     {
-        var normalized = input.ToLowerInvariant();
-        
-        if (normalized.Contains("send"))
-            Assert.Equal("send", expected);
-        else if (normalized.Contains("publish"))
-            Assert.Equal("publish", expected);
-        else if (normalized.Contains("consume") || normalized.Contains("receive"))
-            Assert.Equal("receive", expected);
+        using var activity = StartActivity("MassTransit", operationName);
+
+        Assert.Equal(ObservabilityConstants.AZURE_SERVICE_BUS, activity.GetTagItem(ObservabilityConstants.PEER_SERVICE));
+        Assert.Equal(ObservabilityConstants.AZURE_SERVICE_BUS, activity.GetTagItem(ObservabilityConstants.MESSAGING_SYSTEM));
+        Assert.Equal("Azure Service Bus", activity.GetTagItem("messaging.transport"));
+        Assert.Equal(expectedOperation, activity.GetTagItem("messaging.operation"));
     }
 
     [Fact]
-    public void ActivityListener_CanListenToMultipleSources()
+    public void MassTransitActivity_ExtractsMessageTypeFromExistingMessageTag()
     {
-        var listener = new ActivityListener
-        {
-            ShouldListenTo = source => 
-                source.Name == "MassTransit" || 
-                source.Name == "Azure.Messaging.ServiceBus",
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
-        };
+        using var activity = StartActivity(
+            "MassTransit",
+            "publish",
+            new Dictionary<string, object?>
+            {
+                ["message.type"] = "OrderCreated"
+            });
 
-        Assert.NotNull(listener);
-        Assert.True(listener.ShouldListenTo(new ActivitySource("MassTransit")));
-        Assert.True(listener.ShouldListenTo(new ActivitySource("Azure.Messaging.ServiceBus")));
-        Assert.False(listener.ShouldListenTo(new ActivitySource("OtherSource")));
+        Assert.Equal("OrderCreated", activity.GetTagItem("messaging.message_type"));
+    }
+
+    [Fact]
+    public void MassTransitActivity_PreservesExistingMessageType()
+    {
+        using var activity = StartActivity(
+            "MassTransit",
+            "publish",
+            new Dictionary<string, object?>
+            {
+                ["messaging.message_type"] = "ExistingType",
+                ["message.type"] = "OtherType"
+            });
+
+        Assert.Equal("ExistingType", activity.GetTagItem("messaging.message_type"));
+    }
+
+    [Fact]
+    public void AzureServiceBusActivity_EnrichesDestinationAndSubscription()
+    {
+        using var activity = StartActivity(
+            "Azure.Messaging.ServiceBus",
+            "ProcessMessage",
+            new Dictionary<string, object?>
+            {
+                ["queue.name"] = "orders",
+                ["subscription.name"] = "billing"
+            });
+
+        Assert.Equal(ObservabilityConstants.AZURE_SERVICE_BUS, activity.GetTagItem(ObservabilityConstants.PEER_SERVICE));
+        Assert.Equal("azure_service_bus", activity.GetTagItem(ObservabilityConstants.MESSAGING_SYSTEM));
+        Assert.Equal("Azure Service Bus", activity.GetTagItem("messaging.transport"));
+        Assert.Equal("orders", activity.GetTagItem("messaging.azure_service_bus.destination"));
+        Assert.Equal("billing", activity.GetTagItem("messaging.azure_service_bus.subscription"));
+    }
+
+    [Fact]
+    public void OtherSource_IsNotEnriched()
+    {
+        using var activity = StartActivity("OtherSource", "send");
+
+        Assert.Null(activity.GetTagItem(ObservabilityConstants.PEER_SERVICE));
+        Assert.Null(activity.GetTagItem("messaging.operation"));
+    }
+
+    [Fact]
+    public void ObservabilityConstants_ExposeAzureServiceBusName()
+    {
+        Assert.Equal("Azure Service Bus", ObservabilityConstants.AZURE_SERVICE_BUS);
+    }
+
+    private static Activity StartActivity(
+        string sourceName,
+        string operationName,
+        IEnumerable<KeyValuePair<string, object?>>? tags = null)
+    {
+        using var serviceBusListener = MassTransitAzureServiceBusObservability
+            .AddMassTransitAzureServiceBusObservability();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == sourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded
+        };
+        ActivitySource.AddActivityListener(listener);
+        var source = new ActivitySource(sourceName);
+
+        return source.StartActivity(
+            operationName,
+            ActivityKind.Internal,
+            default(ActivityContext),
+            tags) ?? throw new InvalidOperationException("The test activity was not sampled.");
     }
 }

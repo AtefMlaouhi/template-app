@@ -8,6 +8,46 @@ namespace Egma.Template.Infrastructure.Tests.Health;
 
 public class HealthCheckConfigurationTests
 {
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData(" \t", false)]
+    [InlineData("Endpoint=sb://[your-namespace].servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test", false)]
+    [InlineData("Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=[your-key]", false)]
+    [InlineData("Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=dGVzdA==", true)]
+    [InlineData("  Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=dGVzdA==  ", true)]
+    [InlineData("Endpoint=sb://localhost;SharedAccessKeyName=test;SharedAccessKey=dGVzdA==;UseDevelopmentEmulator=true;", true)]
+    public async Task AddInfrastructure_RegistersAzureBusHealthCheckOnlyWhenConfigured(
+        string? connectionString, bool expected)
+    {
+        var builder = CreateBuilder(new Dictionary<string, string?>
+        {
+            ["UseFake"] = "true",
+            ["ConnectionStrings:Default"] = "Server=localhost;Database=egma;",
+            ["Redis:Enabled"] = "false",
+            ["Redis:ConnectionString"] = "localhost:6379",
+            ["Messaging:AzureServiceBus:ConnectionString"] = connectionString
+        });
+        builder.Environment.EnvironmentName = "Localhost";
+
+        builder.AddInfrastructure(builder.Configuration);
+
+        await using var provider = builder.Services.BuildServiceProvider();
+        var registrations = provider.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations;
+        Assert.Equal(expected, registrations.Any(registration => registration.Name == "azure-service-bus"));
+        Assert.DoesNotContain(registrations, registration => registration.Name == "IAzureBus");
+        Assert.Contains(registrations, registration => registration.Name == "rabbitmq");
+
+        if (expected)
+        {
+            var registration = Assert.Single(registrations, registration => registration.Name == "azure-service-bus");
+            var check = registration.Factory(provider);
+            var result = await check.CheckHealthAsync(new HealthCheckContext { Registration = registration });
+
+            Assert.Equal(HealthStatus.Unhealthy, result.Status);
+        }
+    }
+
     [Fact]
     public void AddInfrastructure_RequiresRedisConnectionStringWhenRedisCheckIsEnabled()
     {
