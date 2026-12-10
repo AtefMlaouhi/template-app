@@ -8,17 +8,6 @@ namespace Egma.Technical.Middlewares;
 using Egma.Technical.Correlation;
 using Egma.Technical.Extensions;
 
-/// <summary>
-/// Single place handling request correlation. Registered first in the pipeline so every log of the request
-/// (request summary, exception handlers, application logs) carries <c>CorrelationId</c> and <c>UserId</c>:
-/// <list type="bullet">
-/// <item>reads <c>x-correlation-id</c> or generates it (W3C trace id of the request when available),</item>
-/// <item>writes it back on the request (for header propagation) and on the response,</item>
-/// <item>makes it the ambient <see cref="CorrelationContext"/> (Serilog <c>LogContext</c>, Hangfire jobs and MassTransit messages created during the request) and tags the current <see cref="Activity"/>.</item>
-/// </list>
-/// The user is resolved lazily because authentication runs later in the pipeline.
-/// <c>TraceId</c>/<c>SpanId</c> are captured natively by Serilog from <see cref="Activity.Current"/>.
-/// </summary>
 internal class LogEnricherMiddleware(RequestDelegate next)
 {
     internal const string CorrelationIdHeader = CorrelationContext.HeaderName;
@@ -83,8 +72,6 @@ internal class LogEnricherMiddleware(RequestDelegate next)
             }
         }
 
-        // Snapshots the user and releases the HttpContext: it is recycled after the request, while the
-        // log context may still flow to background work started during the request.
         public string? Complete()
         {
             _userId = Volatile.Read(ref _httpContext)?.GetUserIdClaimValue();

@@ -8,20 +8,15 @@ using Egma.Technical.Observability;
 
 namespace Egma.Technical.Extensions;
 
-/// <summary>
-/// Extensions for registering and configuring background jobs.
-/// </summary>
 public static partial class BackgroundJobServiceCollectionExtensions
 {
-    [LoggerMessage(Level = LogLevel.Information, Message = "✅ Memory cleanup job registered (every 10 minutes)")]
-    private static partial void LogMemoryCleanupJobRegistered(ILogger logger);
+    [LoggerMessage(Level = LogLevel.Information, Message = "✅ Memory cleanup job registered with cron schedule {Cron}")]
+    private static partial void LogMemoryCleanupJobRegistered(ILogger logger, string cron);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "❌ Error during background jobs registration")]
     private static partial void LogJobRegistrationError(ILogger logger, Exception exception);
 
-    /// <summary>
-    /// Registers background job services.
-    /// </summary>
+
     public static WebApplicationBuilder AddBackgroundJobServices(this WebApplicationBuilder builder)
     {
         var connectionString = builder.Configuration.GetConnectionString("Default");
@@ -55,29 +50,27 @@ public static partial class BackgroundJobServiceCollectionExtensions
         return builder;
     }
 
-    /// <summary>
-    /// Configures scheduled background jobs.
-    /// </summary>
+
     public static WebApplication UseBackgroundJobSchedules(this WebApplication app)
     {
         var recurringJobManager = app.Services.GetRequiredService<IRecurringJobManager>();
         var loggerFactory = app.Services.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("BackgroundJobs");
+        var cron = app.Configuration.GetRecurringJobCron("MemoryCleanup", Cron.MinuteInterval(1));
 
         try
         {
-            // 🔄 Memory cleanup job every 10 minutes
             recurringJobManager.AddOrUpdate<MemoryCleanupJob>(
                 "memory-cleanup-job",
                 job => job.ExecuteAsync(CancellationToken.None),
-                Cron.MinuteInterval(1),
+                cron,
                 new RecurringJobOptions
                 {
                     MisfireHandling = MisfireHandlingMode.Relaxed,
                     TimeZone = TimeZoneInfo.Local
                 });
 
-            LogMemoryCleanupJobRegistered(logger);
+            LogMemoryCleanupJobRegistered(logger, cron);
         }
         catch (Exception ex)
         {

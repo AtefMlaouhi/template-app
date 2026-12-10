@@ -113,6 +113,29 @@ app.Run();
 }
 ```
 
+### Configuring recurring-job schedules
+
+Recurring job cron expressions can be configured per job in the consuming
+application's `appsettings.json`. Use Hangfire's five-field cron format:
+
+```json
+{
+  "Hangfire": {
+    "RecurringJobs": {
+      "PurgeDeletedItems": { "Cron": "0 2 * * *" },
+      "MemoryCleanup": { "Cron": "*/10 * * * *" },
+      "NotificationPublishing": { "Cron": "*/10 * * * *" }
+    }
+  }
+}
+```
+
+The NuGet package reads these settings when scheduling its memory-cleanup and
+notification-publishing jobs. Applications can use
+`IConfiguration.GetRecurringJobCron(jobName, defaultCron)` for their own
+recurring jobs. Missing entries use the supplied default; explicitly empty cron
+values are rejected.
+
 ## 💡 Usage Examples
 
 ### 1. Fire & Forget Jobs

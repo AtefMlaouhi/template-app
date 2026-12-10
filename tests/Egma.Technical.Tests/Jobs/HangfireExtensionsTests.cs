@@ -7,6 +7,43 @@ namespace Egma.Technical.Tests.Jobs;
 
 public class HangfireExtensionsTests
 {
+    [Fact]
+    public void GetRecurringJobCron_ReturnsDefaultWhenNotConfigured()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+
+        Assert.Equal("*/5 * * * *", configuration.GetRecurringJobCron("Example", "*/5 * * * *"));
+    }
+
+    [Fact]
+    public void GetRecurringJobCron_ReturnsConfiguredCron()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Hangfire:RecurringJobs:Example:Cron"] = "0 */4 * * *"
+            })
+            .Build();
+
+        Assert.Equal("0 */4 * * *", configuration.GetRecurringJobCron("Example", "*/5 * * * *"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void GetRecurringJobCron_RejectsEmptyConfiguredCron(string cron)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Hangfire:RecurringJobs:Example:Cron"] = cron
+            })
+            .Build();
+
+        Assert.Throws<InvalidOperationException>(
+            () => configuration.GetRecurringJobCron("Example", "*/5 * * * *"));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

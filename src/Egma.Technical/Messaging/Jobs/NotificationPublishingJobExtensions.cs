@@ -1,19 +1,12 @@
 using Hangfire;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
+using Egma.Technical.Jobs;
 
 namespace Egma.Technical.Messaging.Jobs;
 
-/// <summary>
-/// Extension methods for registering and scheduling the notification publishing job.
-/// </summary>
 public static class NotificationPublishingJobExtensions
 {
     private const string JobId = "notification-publishing-job";
 
-    /// <summary>
-    /// Adds the NotificationPublishingJob to the dependency injection container.
-    /// </summary>
     public static IServiceCollection AddNotificationPublishingJob(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -23,10 +16,6 @@ public static class NotificationPublishingJobExtensions
         return services;
     }
 
-    /// <summary>
-    /// Schedules the notification publishing job to run every 10 minutes.
-    /// Call this during application startup via RecurringJobsExtensions.
-    /// </summary>
     public static void ScheduleNotificationPublishingJob(this IRecurringJobManager recurringJobManager, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(recurringJobManager);
@@ -40,10 +29,11 @@ public static class NotificationPublishingJobExtensions
             return;
         }
 
+        var cron = configuration.GetRecurringJobCron("NotificationPublishing", Cron.MinuteInterval(10));
         recurringJobManager.AddOrUpdate<NotificationPublishingJob>(
             JobId,
             job => job.ExecuteAsync(CancellationToken.None),
-            Cron.MinuteInterval(10),
+            cron,
             new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc }
         );
     }

@@ -1,52 +1,36 @@
-using Microsoft.Extensions.Logging;
 using Egma.Technical.Messaging.Notifications;
+using Microsoft.Extensions.Logging;
 
 namespace Egma.Technical.Messaging.Jobs;
 
-/// <summary>
-/// Hangfire job that publishes notifications every 10 minutes to RabbitMQ only.
-/// This job is used for observability testing and monitoring message flows through RabbitMQ.
-/// No consumers are configured, so messages are published but not consumed.
-/// </summary>
-public class NotificationPublishingJob
+public partial class NotificationPublishingJob(Notifications.INotificationPublisher notificationPublisher, ILogger<NotificationPublishingJob> logger)
 {
-    private readonly Notifications.INotificationPublisher _notificationPublisher;
-    private readonly ILogger<NotificationPublishingJob> _logger;
+    private readonly Notifications.INotificationPublisher _notificationPublisher = notificationPublisher ?? throw new ArgumentNullException(nameof(notificationPublisher));
+    private readonly ILogger<NotificationPublishingJob> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
-    public NotificationPublishingJob(Notifications.INotificationPublisher notificationPublisher, ILogger<NotificationPublishingJob> logger)
-    {
-        _notificationPublisher = notificationPublisher ?? throw new ArgumentNullException(nameof(notificationPublisher));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    }
-
-    /// <summary>
-    /// Publishes three test notifications to RabbitMQ (internal destination only).
-    /// Executes every 10 minutes via Hangfire scheduler.
-    /// Messages are not consumed - they are published for observability monitoring only.
-    /// </summary>
     public async Task ExecuteAsync(CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation("Starting scheduled notification publishing job (RabbitMQ only)");
+        LogStarted(_logger);
 
         try
         {
             // Publish first notification
-            _logger.LogInformation("Publishing notification #1 to RabbitMQ");
+            LogPublishingNotification(_logger, 1);
             await PublishNotificationAsync(1, cancellationToken);
             
             // Publish second notification
-            _logger.LogInformation("Publishing notification #2 to RabbitMQ");
+            LogPublishingNotification(_logger, 2);
             await PublishNotificationAsync(2, cancellationToken);
             
             // Publish third notification
-            _logger.LogInformation("Publishing notification #3 to RabbitMQ");
+            LogPublishingNotification(_logger, 3);
             await PublishNotificationAsync(3, cancellationToken);
 
-            _logger.LogInformation("Scheduled notification publishing completed successfully - 3 messages published to RabbitMQ");
+            LogCompleted(_logger);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error during scheduled notification publishing");
+            LogFailed(_logger, ex);
             throw;
         }
     }
@@ -61,9 +45,18 @@ public class NotificationPublishingJob
         await _notificationPublisher.PublishAsync(notification, cancellationToken);
     }
 
-    /// <summary>
-    /// Test notification for publishing through RabbitMQ only.
-    /// </summary>
+    [LoggerMessage(Level = LogLevel.Information, Message = "Starting scheduled notification publishing job (RabbitMQ only)")]
+    private static partial void LogStarted(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Publishing notification #{NotificationNumber} to RabbitMQ")]
+    private static partial void LogPublishingNotification(ILogger logger, int notificationNumber);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scheduled notification publishing completed successfully - 3 messages published to RabbitMQ")]
+    private static partial void LogCompleted(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error during scheduled notification publishing")]
+    private static partial void LogFailed(ILogger logger, Exception exception);
+
     private class TestNotification : Notifications.INotification
     {
         public TestNotification()

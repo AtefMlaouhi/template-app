@@ -4,10 +4,7 @@ using Egma.Technical.Jobs.MemoryManagement;
 
 namespace Egma.Technical.Jobs;
 
-/// <summary>
-/// Hangfire job for analyzing and releasing dead memory.
-/// Executes every 10 minutes.
-/// </summary>
+
 public partial class MemoryCleanupJob
 {
     private readonly IMemoryManagementService _memoryService;
@@ -21,9 +18,7 @@ public partial class MemoryCleanupJob
         _logger = logger;
     }
 
-    /// <summary>
-    /// Analyzes and cleans memory.
-    /// </summary>
+
     [JobDisplayName("Memory Cleanup - Analyze and Free Dead Memory")]
     public async Task ExecuteAsync(CancellationToken cancellationToken)
     {

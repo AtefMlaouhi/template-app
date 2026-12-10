@@ -98,7 +98,11 @@ public class NotificationPublishingJobTests
     {
         var recurringJobs = Substitute.For<IRecurringJobManager>();
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Messaging:EnableNotificationPublishing"] = "true" })
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Messaging:EnableNotificationPublishing"] = "true",
+                ["Hangfire:RecurringJobs:NotificationPublishing:Cron"] = "0 */4 * * *"
+            })
             .Build();
 
         recurringJobs.ScheduleNotificationPublishingJob(configuration);
@@ -108,7 +112,7 @@ public class NotificationPublishingJobTests
             received => received.GetMethodInfo().Name.Contains("AddOrUpdate", StringComparison.Ordinal));
         var arguments = call.GetArguments();
         Assert.Equal("notification-publishing-job", arguments[0]);
-        Assert.Equal(Cron.MinuteInterval(10), arguments[2]);
+        Assert.Equal("0 */4 * * *", arguments[2]);
         Assert.Equal(TimeZoneInfo.Utc, Assert.IsType<RecurringJobOptions>(arguments[3]).TimeZone);
         Assert.DoesNotContain(
             recurringJobs.ReceivedCalls(),
