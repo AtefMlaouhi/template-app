@@ -31,10 +31,23 @@ Inject `IPartnerApi` directly. `AddExternalService<TApi>` returns an
 or additional delegating handlers. Pass a `RefitSettings` argument when custom
 serialization or other Refit settings are needed.
 
-The configuration requires an absolute HTTP/HTTPS `BaseUrl` and an `OAuth2`
-section using the token configuration below. OAuth2 repository/client registration
-is automatic; memory caching still comes from `AddPresentation`, or an explicit
-`AddMemoryCache()` in standalone applications.
+By default, configuration requires an absolute HTTP/HTTPS `BaseUrl` and an
+`OAuth2` section using the token configuration below. OAuth2 repository/client
+registration is automatic; memory caching still comes from `AddPresentation`,
+or an explicit `AddMemoryCache()` in standalone applications.
+
+For a public API, explicitly disable OAuth2:
+
+```csharp
+builder.Services.AddExternalService<IPublicApi>(
+    builder.Configuration.GetSection("ExternalServices:Public"),
+    useOAuth2: false);
+```
+
+This mode only requires `BaseUrl`. It retains correlation, tracing, metrics and
+logs, but does not register the OAuth2 repository/client or authorization handler.
+It does not remove authorization headers explicitly declared by the Refit API.
+The default remains protected: omitting `OAuth2` without this opt-out is an error.
 
 The handlers run in this order:
 

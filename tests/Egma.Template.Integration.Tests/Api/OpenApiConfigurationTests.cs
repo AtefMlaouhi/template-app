@@ -16,8 +16,10 @@ public class OpenApiConfigurationTests
     {
         var directory = Directory.CreateTempSubdirectory("egma-openapi-");
         var overridesPath = Path.Combine(directory.FullName, "appsettings.MetadataTests.secrets.json");
+        var environmentPath = Path.Combine(directory.FullName, "appsettings.MetadataTests.json");
         try
         {
+            await ConfigurationTestSettings.WriteEnvironmentAsync(environmentPath);
             if (overrideMetadata)
             {
                 await File.WriteAllTextAsync(overridesPath, """
@@ -41,6 +43,7 @@ public class OpenApiConfigurationTests
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["UseFake"] = "true",
+                ["Redis:ConnectionString"] = "localhost:6379,abortConnect=false",
                 ["ConnectionStrings:Default"] = "Server=127.0.0.1,1;Database=jobs;User Id=test;Password=test;TrustServerCertificate=True"
             });
             builder.AddApi("frontend");
@@ -56,6 +59,7 @@ public class OpenApiConfigurationTests
         finally
         {
             File.Delete(overridesPath);
+            File.Delete(environmentPath);
             directory.Delete();
         }
     }

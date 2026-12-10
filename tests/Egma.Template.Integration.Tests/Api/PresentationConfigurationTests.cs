@@ -17,8 +17,10 @@ public class PresentationConfigurationTests
     {
         var directory = Directory.CreateTempSubdirectory("egma-presentation-");
         var overridesPath = Path.Combine(directory.FullName, "appsettings.Development.secrets.json");
+        var environmentPath = Path.Combine(directory.FullName, "appsettings.Development.json");
         try
         {
+            await ConfigurationTestSettings.WriteEnvironmentAsync(environmentPath);
             if (overrideSettings)
             {
                 await File.WriteAllTextAsync(overridesPath, """
@@ -66,6 +68,7 @@ public class PresentationConfigurationTests
         finally
         {
             File.Delete(overridesPath);
+            File.Delete(environmentPath);
             directory.Delete();
         }
     }

@@ -16,6 +16,7 @@ public class SqlConnectionLifetimeTests
     {
         var builder = WebApplication.CreateBuilder();
         builder.Configuration["UseFake"] = "true";
+        builder.Configuration["ExternalServices:GitHub:BaseUrl"] = "https://api.github.com";
         builder.Configuration["ConnectionStrings:Default"] = "Server=localhost;Database=egma;";
         builder.AddInfrastructure(builder.Configuration);
         builder.Services.AddSingleton(Substitute.For<IPublisher>());

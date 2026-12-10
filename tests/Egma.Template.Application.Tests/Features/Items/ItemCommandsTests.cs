@@ -1,6 +1,7 @@
 using Egma.Technical.Abstractions.Messaging.Publisher;
 using Egma.Technical.Abstractions.Repositories;
 using Egma.Template.Application.Abstractions.Repositories;
+using Egma.Template.Application.Abstractions.ExternalServices;
 using Egma.Template.Application.Features.IntegrationEvents;
 using Egma.Template.Application.Features.Items.Commands.Create;
 using Egma.Template.Application.Features.Items.Commands.Update;
@@ -15,6 +16,7 @@ public sealed class ItemCommandsTests
 {
     private readonly IItemRepository _repository = Substitute.For<IItemRepository>();
     private readonly IUnityOfWork _unitOfWork = Substitute.For<IUnityOfWork>();
+    private readonly IGitHubService _gitHubService = Substitute.For<IGitHubService>();
 
     [Fact]
     public async Task Create_AddsTheItem_Commits_AndReturnsTheCommittedAuditFields()
@@ -29,7 +31,7 @@ public sealed class ItemCommandsTests
             return ErrorOrFactory.From(1);
         });
 
-        var result = await TransactionalCommandHandler.Create(_unitOfWork, postCommit => new CreateItemCommandHandler(_repository, postCommit))
+        var result = await TransactionalCommandHandler.Create(_unitOfWork, postCommit => new CreateItemCommandHandler(_repository, postCommit, _gitHubService))
             .Handle(new CreateItemCommand("Apple", null), CancellationToken.None);
 
         result.Value.Name.Should().Be("Apple");

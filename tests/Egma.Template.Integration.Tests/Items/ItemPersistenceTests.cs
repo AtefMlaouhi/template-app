@@ -3,6 +3,8 @@ using Egma.Template.Application.Features.Items.Commands.Create;
 using Egma.Template.Application.Features.Items.Commands.Delete;
 using Egma.Template.Infrastructure.Database;
 using Egma.Template.Infrastructure.Extensions;
+using Egma.Template.Application.Abstractions.ExternalServices;
+using NSubstitute;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -30,6 +32,7 @@ public sealed class ItemPersistenceTests : IAsyncLifetime
         {
             ["ConnectionStrings:Default"] = _sqlServer.GetConnectionString(),
             ["UseFake"] = "true",
+            ["ExternalServices:GitHub:BaseUrl"] = "https://api.github.com",
             ["Options:AppSchema"] = "dbo",
             ["Options:MassTransitSchema"] = "massTransit",
             ["Messaging:RabbitMq:Host"] = "localhost",
@@ -38,6 +41,7 @@ public sealed class ItemPersistenceTests : IAsyncLifetime
         });
         builder.AddApplication();
         builder.AddInfrastructure(builder.Configuration);
+        builder.Services.AddScoped(_ => Substitute.For<IGitHubService>());
         _services = builder.Services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
         _services.ApplyMigrations(isAuthorizedEnvironmentForDatabaseMigration: true);
     }

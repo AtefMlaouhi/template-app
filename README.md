@@ -27,6 +27,7 @@ Dependency rules and conventions (naming, visibility, domain without MediatR, do
 ```text
 POST /v1/api/items
   └─► LoggingBehavior ─► ValidationBehavior (FluentValidation → 400) ─► TransactionBehavior ─► CreateItemCommandHandler
+        GitHub GET /repos/dotnet/runtime (public, best effort, 3-second timeout)
         Item.Create(...) raises ItemCreated
         TransactionBehavior : IUnityOfWork.CommitAsync()  (one SQL transaction: data + outbox)
           └─► SaveChanges ─► AuditableDataInterceptor (CreatedAt/By) ─► DomainEventPublisherInterceptor
@@ -49,7 +50,7 @@ POST /v1/api/items
 | Persistence | EF Core SQL Server, 2 contexts (`AppDbContext`, `MassTransitDbContext`) on shared connection, retry, audit, soft delete, optimistic concurrency (`Version`) |
 | Jobs | Hangfire (SQL storage, `hangfire` schema), correlation propagated, dashboard protected by Keycloak OIDC, recurring job `purge-deleted-items` |
 | Security | Keycloak JWT; default policy `Reader` (role `read`), write `User` (`write`), admin `Admin` (`admin`); CORS limited to configured origins |
-| External services | Interface in Application; fake implementation (`UseFake = true`) or real Refit client (`UseFake = false`); `UseFake` mandatory |
+| External services | Item catalog follows mandatory `UseFake`; GitHub always uses the public Refit client with correlation, tracing and metrics |
 | Startup | `ValidateOnBuild` + `ValidateScopes` in all environments: missing dependency fails startup |
 | Errors | `IExceptionHandler` → ProblemDetails; exception details only in Development/Localhost |
 | Observability | Serilog (JSON, Elasticsearch, Seq), OpenTelemetry (OTLP, Prometheus, Zipkin), correlation ID HTTP → messages → jobs |
@@ -58,11 +59,38 @@ POST /v1/api/items
 
 Common presentation services and pipeline are configured via `Egma.Technical.Http` (`AddApiHost`, `AddPresentation`, `UsePresentation`): each API provides its CORS policy, OpenAPI metadata, Swagger name, and welcome page options. The provided assembly allows `AddPresentation` to find XML documentation and `AddEndpoints` to discover `IEndpoint` implementations.
 
+### GitHub observation before item creation
+
+`CreateItemCommandHandler` awaits `IGitHubService.TryGetRepositoryAsync` before
+creating the item. The infrastructure implementation uses `IGitHubApi`, a Refit
+interface implementing `IExternalService`, registered with
+`AddExternalService<IGitHubApi>(..., useOAuth2: false)`.
+
+- The public request is `GET https://api.github.com/repos/dotnet/runtime`.
+- No token, item name/description or other item data is sent. The client supplies
+  GitHub's required User-Agent and JSON Accept headers.
+- The request has a 3-second timeout and no retry; creation may wait for this
+  bounded observation.
+- HTTP errors (including rate limiting), transport errors and timeouts are
+  logged and ignored. The response is disposed and does not change the item,
+  its domain events, persistence, outbox or response.
+- Caller-requested cancellation is still propagated; database/commit errors are
+  not suppressed.
+- GitHub is always real, even when `UseFake=true`. That flag only selects the
+  item catalog implementation.
+- GitHub is not registered as a readiness dependency, so its availability
+  does not gate the application.
+
+Configure `ExternalServices:GitHub:BaseUrl` in `appsettings.{Environment}.json`
+(`https://api.github.com` in `appsettings.Localhost.json`). The reference
+`appsettings.json` only declares an empty `BaseUrl`. Tests replace the HTTP
+transport or `IGitHubService` explicitly and do not contact GitHub.
+
 ## Running locally
 
 Prerequisites: .NET SDK 10, Docker, and locally SQL Server, RabbitMQ, and Keycloak (ports in `appsettings.Localhost.json` match EGMA environment: SQL `1435`, RabbitMQ `5673`, Keycloak `8084`).
 
-1. Copy `src/Egma.Template.Api/appsettings.Localhost.secrets.example.json` to `appsettings.Localhost.secrets.json` (git-ignored) and fill in secrets.
+1. Configure public Localhost values in `src/Egma.Template.Api/appsettings.Localhost.json` and credentials/connection strings in `appsettings.Localhost.secrets.json` (git-ignored).
 2. Run the API (profile `Localhost`, http://localhost:5520): migrations apply automatically in `Development` and `Localhost`.
 3. Swagger: http://localhost:5520/swagger. In Keycloak, add `http://localhost:5520/*` and `https://localhost:7020/*` to client redirects and origins.
 
@@ -99,9 +127,29 @@ dotnet test tests/Egma.Technical.Tests --collect:"XPlat Code Coverage"   # techn
 
 ## Configuration
 
+Configuration is split into three layers:
+
+1. `appsettings.json` is a **structural reference only**. Strings are empty,
+   booleans are `false`, and numbers are `0`; these placeholders are not runtime
+   defaults. Array entries retain their structure with empty values.
+2. `appsettings.{Environment}.json` contains the environment's public values,
+   including URLs, application metadata, feature flags, logging and telemetry.
+   Local development uses the `Localhost` environment.
+3. `appsettings.{Environment}.secrets.json` contains credentials, tokens and
+   **all connection strings**, even when a connection string has no password.
+   Keep the same section/key paths as the reference. These files are ignored by
+   Git for every environment, including `Localhost`, `Development`, `Uat` and
+   `Prod`; provision them separately on the target environment.
+
+Existing secret values take precedence over public environment settings. The
+application loads reference settings, environment settings, environment secrets,
+then environment variables (which take final precedence). The existing
+`.secrets.json` naming convention is retained.
+
 | Key | Role |
 | --- | --- |
-| `UseFake` | **Mandatory.** `true`: external services mocked; `false`: real clients (`ExternalServices:*:BaseUrl`) |
+| `UseFake` | **Mandatory.** Selects fake/real item catalog only; GitHub always uses its real public API client |
+| `ExternalServices:GitHub:BaseUrl` | Public GitHub API URL (`https://api.github.com`), observed before item creation with a 3-second timeout |
 | `ConnectionStrings:Default` | SQL Server (data, outbox, Hangfire) |
 | `Options:AppSchema` / `Options:MassTransitSchema` | SQL schemas (must match migrations) |
 | `Messaging:RabbitMq` | Host, port, vhost, credentials |
@@ -122,6 +170,6 @@ The Elasticsearch channel of the Serilog sink remains active during application 
 
 ## Intentionally deferred improvement areas
 
-- HTTP resilience for external clients (`Microsoft.Extensions.Http.Resilience`) and header propagation.
+- Retry/circuit-breaker policies for external clients (`Microsoft.Extensions.Http.Resilience`).
 - CI pipeline (build, tests, vulnerable package analysis).
 - MassTransit Saga: not included; see `QuoteToBookStateMachine` in Egma.Trading for the pattern.

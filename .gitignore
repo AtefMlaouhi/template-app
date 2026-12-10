@@ -707,10 +707,8 @@ __output/
 # Default CI coverage settings file
 !coverage.settings.xml
 
-# Include Local environment appsettings
-appsettings.Localhost.secrets.json
-appsettings.Development.secrets.json
-appsettings.UAT.secrets.json
+# Environment credentials and connection strings
+appsettings.*.secrets.json
 docker-data/postgres
 docker-data/SqlServer
 docker-data/seq

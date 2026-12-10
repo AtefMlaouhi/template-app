@@ -416,6 +416,31 @@ public sealed class ExternalServiceTests
     }
 
     [Fact]
+    public async Task AddExternalService_ExplicitlyDisablesOAuth2ForPublicClients()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Public:BaseUrl"] = "https://public.example"
+        }).Build().GetSection("Public");
+        var repository = TokenRepository();
+        var services = new ServiceCollection();
+        services.AddSingleton(repository);
+        services.AddExternalService<ITestExternalService>(configuration, useOAuth2: false)
+            .ConfigurePrimaryHttpMessageHandler(() => new StubExternalServiceHandler((request, _) =>
+            {
+                Assert.Equal("https://public.example/value", request.RequestUri!.AbsoluteUri);
+                Assert.NotEmpty(request.Headers.GetValues(CorrelationContext.HeaderName));
+                Assert.Equal("stale-token", request.Headers.Authorization!.Parameter);
+                return Task.FromResult(Response());
+            }));
+        using var provider = services.BuildServiceProvider();
+
+        Assert.Equal("ok", await provider.GetRequiredService<ITestExternalService>().GetAsync());
+
+        await repository.DidNotReceive().GetAccessTokenAsync(Arg.Any<IConfigurationSection>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public void AddExternalService_RejectsNullArguments()
     {
         Assert.Throws<ArgumentNullException>(() =>

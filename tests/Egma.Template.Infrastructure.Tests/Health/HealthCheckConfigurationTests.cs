@@ -109,6 +109,7 @@ public class HealthCheckConfigurationTests
     private static WebApplicationBuilder CreateBuilder(Dictionary<string, string?> settings)
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Configuration["ExternalServices:GitHub:BaseUrl"] = "https://api.github.com";
         foreach (var (key, value) in settings)
             builder.Configuration[key] = value;
         return builder;

@@ -2,6 +2,7 @@ namespace Egma.Template.Application.Features.Items.Commands.Create;
 
 using Egma.Technical.Abstractions.Messaging.Commands;
 using Egma.Template.Application.Abstractions.Repositories;
+using Egma.Template.Application.Abstractions.ExternalServices;
 using Domain.Items;
 using Models;
 
@@ -16,12 +17,18 @@ public sealed class CreateItemCommandValidator : AbstractValidator<CreateItemCom
     }
 }
 
-internal sealed class CreateItemCommandHandler(IItemRepository itemRepository, IPostCommitResponse postCommitResponse)
+internal sealed class CreateItemCommandHandler(
+    IItemRepository itemRepository,
+    IPostCommitResponse postCommitResponse,
+    IGitHubService gitHubService)
     : ICommandHandler<CreateItemCommand, ItemModel>
 {
     public async Task<ErrorOr<ItemModel>> Handle(CreateItemCommand command, CancellationToken cancellationToken)
-        => await Item.Create(command.Name, command.Description)
+    {
+        await gitHubService.TryGetRepositoryAsync(cancellationToken);
+        return await Item.Create(command.Name, command.Description)
             .ThenDoAsync(item => itemRepository.AddAsync(item, cancellationToken))
             // Audit fields are set on save: the response is rebuilt once the command is committed.
             .Then(item => postCommitResponse.Build(() => ItemModel.From(item)));
+    }
 }

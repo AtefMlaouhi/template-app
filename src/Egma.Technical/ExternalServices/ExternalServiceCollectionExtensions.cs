@@ -8,7 +8,8 @@ public static class ExternalServiceCollectionExtensions
     public static IHttpClientBuilder AddExternalService<TService>(
         this IServiceCollection services,
         IConfigurationSection configuration,
-        RefitSettings? refitSettings = null)
+        RefitSettings? refitSettings = null,
+        bool useOAuth2 = true)
         where TService : class, IExternalService
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -20,16 +21,21 @@ public static class ExternalServiceCollectionExtensions
             || (baseAddress.Scheme != Uri.UriSchemeHttps && baseAddress.Scheme != Uri.UriSchemeHttp))
             throw new InvalidOperationException($"Configuration '{configuration.Path}:BaseUrl' must be an absolute HTTP or HTTPS URL.");
 
-        var oauth2 = configuration.GetRequiredSection("OAuth2");
-        var httpClientName = oauth2["httpClientName"] ?? AuthTokenRepository.HttpClientName;
-        services.AddAuthTokenRepository(httpClientName);
+        var oauth2 = useOAuth2 ? configuration.GetRequiredSection("OAuth2") : null;
+        if (oauth2 is not null)
+        {
+            var httpClientName = oauth2["httpClientName"] ?? AuthTokenRepository.HttpClientName;
+            services.AddAuthTokenRepository(httpClientName);
+        }
 
-        return services.AddRefitClient<TService>(refitSettings)
+        var builder = services.AddRefitClient<TService>(refitSettings)
             .ConfigureHttpClient(client => client.BaseAddress = baseAddress)
             .AddHttpMessageHandler(provider => new ExternalServiceObservabilityHandler(
                 configuration.Path, provider.GetRequiredService<ILogger<ExternalServiceObservabilityHandler>>()))
-            .AddHttpMessageHandler(() => new ExternalServiceCorrelationHandler())
-            .AddHttpMessageHandler(provider => new ExternalServiceAuthorizationHandler(
+            .AddHttpMessageHandler(() => new ExternalServiceCorrelationHandler());
+        if (oauth2 is not null)
+            builder.AddHttpMessageHandler(provider => new ExternalServiceAuthorizationHandler(
                 provider.GetRequiredService<IAuthTokenRepository>(), oauth2, configuration.Path));
+        return builder;
     }
 }

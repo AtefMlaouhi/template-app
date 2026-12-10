@@ -24,6 +24,7 @@ using Technical.Redis;
 using Database;
 using Database.Configurations.MassTransits;
 using ExternalServices.ItemCatalog;
+using ExternalServices.GitHub;
 using Technical.Health;
 using Jobs;
 using Messaging.Consumers;
@@ -175,6 +176,8 @@ public static class ServiceCollectionExtensions
     {
         var useFake = configuration.GetValue<bool?>("UseFake")
             ?? throw new InvalidOperationException("Configuration 'UseFake' must be set explicitly (true or false).");
+
+        services.AddGitHubService(configuration.GetSection("ExternalServices:GitHub"));
 
         if (useFake)
         {
