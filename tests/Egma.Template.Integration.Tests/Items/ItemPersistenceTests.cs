@@ -33,6 +33,7 @@ public sealed class ItemPersistenceTests : IAsyncLifetime
             ["ConnectionStrings:Default"] = _sqlServer.GetConnectionString(),
             ["UseFake"] = "true",
             ["ExternalServices:GitHub:BaseUrl"] = "https://api.github.com",
+            ["ExternalServices:GitHub:OAuth2:httpClientName"] = "Egma.Technical.OAuth2",
             ["Options:AppSchema"] = "dbo",
             ["Options:MassTransitSchema"] = "massTransit",
             ["Messaging:RabbitMq:Host"] = "localhost",
@@ -40,6 +41,7 @@ public sealed class ItemPersistenceTests : IAsyncLifetime
             ["Messaging:RabbitMq:Password"] = "guest"
         });
         builder.AddApplication();
+        builder.Services.AddMemoryCache();
         builder.AddInfrastructure(builder.Configuration);
         builder.Services.AddScoped(_ => Substitute.For<IGitHubService>());
         _services = builder.Services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });

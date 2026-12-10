@@ -110,6 +110,7 @@ public class HealthCheckConfigurationTests
     {
         var builder = WebApplication.CreateBuilder();
         builder.Configuration["ExternalServices:GitHub:BaseUrl"] = "https://api.github.com";
+        builder.Configuration["ExternalServices:GitHub:OAuth2:httpClientName"] = "Egma.Technical.OAuth2";
         foreach (var (key, value) in settings)
             builder.Configuration[key] = value;
         return builder;

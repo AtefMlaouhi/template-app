@@ -47,42 +47,8 @@ public sealed class AuthTokenRepository(
             if (TryGetCachedToken(cacheKey, out cachedToken))
                 return cachedToken;
 
-            var body = new Dictionary<string, string>
-            {
-                ["grant_type"] = request.GrantType,
-                ["client_id"] = request.ClientId,
-                ["client_secret"] = request.ClientSecret
-            };
-            if (request.GrantType == "password")
-            {
-                body["username"] = request.Username!;
-                body["password"] = request.Password!;
-            }
-            if (!string.IsNullOrWhiteSpace(request.Scope))
-                body["scope"] = request.Scope;
-
-            using var client = httpClientFactory.CreateClient(httpClientName);
-            using var content = new FormUrlEncodedContent(body);
-            var requestedAt = timeProvider.GetUtcNow();
-            using var response = await client.PostAsync(request.TokenUrl, content, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-                return Error.Failure("OAuth2.TokenRequestFailed", $"The OAuth2 server answered {(int)response.StatusCode}.");
-            var token = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken);
-            if (token is null || string.IsNullOrWhiteSpace(token.AccessToken))
-                return Error.Failure("OAuth2.InvalidTokenResponse", "The OAuth2 token response does not contain an access_token.");
-
-            return GetExpiration(token, requestedAt).Then<string>(expiresAt =>
-            {
-                var now = timeProvider.GetUtcNow();
-                if (expiresAt <= now)
-                    return Error.Failure("OAuth2.ExpiredToken", "The OAuth2 server returned an expired access token.");
-
-                var refreshAt = expiresAt - RefreshMargin;
-                if (refreshAt > now)
-                    cache.Set(cacheKey, new CachedToken(token.AccessToken, refreshAt), refreshAt - now);
-
-                return token.AccessToken;
-            });
+            return await RequestAndCacheTokenAsync(
+                httpClientName, request, cacheKey, cancellationToken);
         }
         catch (HttpRequestException)
         {
@@ -100,6 +66,48 @@ public sealed class AuthTokenRepository(
         {
             _refreshLock.Release();
         }
+    }
+
+    private async Task<ErrorOr<string>> RequestAndCacheTokenAsync(
+        string httpClientName,
+        TokenRequest request,
+        object cacheKey,
+        CancellationToken cancellationToken)
+    {
+        var body = new Dictionary<string, string>
+        {
+            ["grant_type"] = request.GrantType,
+            ["client_id"] = request.ClientId,
+            ["client_secret"] = request.ClientSecret
+        };
+        if (!string.IsNullOrWhiteSpace(request.Scope))
+            body["scope"] = request.Scope;
+
+        using var client = httpClientFactory.CreateClient(httpClientName);
+        using var content = new FormUrlEncodedContent(body);
+        var requestedAt = timeProvider.GetUtcNow();
+        using var response = await client.PostAsync(request.TokenUrl, content, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            return Error.Failure("OAuth2.TokenRequestFailed", $"The OAuth2 server answered {(int)response.StatusCode}.");
+        var token = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken);
+        if (token is null || string.IsNullOrWhiteSpace(token.AccessToken))
+            return Error.Failure("OAuth2.InvalidTokenResponse", "The OAuth2 token response does not contain an access_token.");
+
+        return GetExpiration(token, requestedAt)
+            .Then<string>(expiresAt => CacheToken(token, expiresAt, cacheKey));
+    }
+
+    private ErrorOr<string> CacheToken(TokenResponse token, DateTimeOffset expiresAt, object cacheKey)
+    {
+        var now = timeProvider.GetUtcNow();
+        if (expiresAt <= now)
+            return Error.Failure("OAuth2.ExpiredToken", "The OAuth2 server returned an expired access token.");
+
+        var refreshAt = expiresAt - RefreshMargin;
+        if (refreshAt > now)
+            cache.Set(cacheKey, new CachedToken(token.AccessToken, refreshAt), refreshAt - now);
+
+        return token.AccessToken;
     }
 
     public void Dispose() => _refreshLock.Dispose();
@@ -127,8 +135,8 @@ public sealed class AuthTokenRepository(
 
         var grantType = configuration["grant_type"]?.Trim();
         grantType = string.IsNullOrEmpty(grantType) ? "client_credentials" : grantType.ToLowerInvariant();
-        if (grantType is not ("client_credentials" or "password"))
-            return Error.Validation("OAuth2.InvalidGrantType", "OAuth2 grant_type must be client_credentials or password.");
+        if (grantType != "client_credentials")
+            return Error.Validation("OAuth2.InvalidGrantType", "OAuth2 grant_type must be client_credentials.");
 
         var clientId = configuration["clientId"];
         if (string.IsNullOrWhiteSpace(clientId))
@@ -136,24 +144,13 @@ public sealed class AuthTokenRepository(
         var clientSecret = configuration["clientSecret"];
         if (string.IsNullOrWhiteSpace(clientSecret))
             return Error.Validation("OAuth2.InvalidClientSecret", "OAuth2 clientSecret is required.");
-        var username = grantType == "password" ? configuration["username"] : null;
-        var password = grantType == "password" ? configuration["password"] : null;
-        if (grantType == "password")
-        {
-            if (string.IsNullOrWhiteSpace(username))
-                return Error.Validation("OAuth2.InvalidUsername", "OAuth2 username is required for the password grant.");
-            if (string.IsNullOrWhiteSpace(password))
-                return Error.Validation("OAuth2.InvalidPassword", "OAuth2 password is required for the password grant.");
-        }
 
         return new TokenRequest(
             uri,
             grantType,
             clientId,
             clientSecret,
-            configuration["scope"],
-            username,
-            password);
+            configuration["scope"]);
     }
 
     private static ErrorOr<DateTimeOffset> GetExpiration(TokenResponse response, DateTimeOffset requestedAt)

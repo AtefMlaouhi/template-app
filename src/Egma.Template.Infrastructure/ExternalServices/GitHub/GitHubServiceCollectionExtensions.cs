@@ -9,10 +9,9 @@ public static class GitHubServiceCollectionExtensions
 {
     public static IHttpClientBuilder AddGitHubService(this IServiceCollection services, IConfigurationSection configuration)
     {
-        var builder = services.AddExternalService<IGitHubApi>(configuration, useOAuth2: false)
+        var builder = services.AddExternalService<IGitHubApi>(configuration)
             .ConfigureHttpClient(client =>
             {
-                client.Timeout = TimeSpan.FromSeconds(3);
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("Egma.Template/1.0");
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
             });

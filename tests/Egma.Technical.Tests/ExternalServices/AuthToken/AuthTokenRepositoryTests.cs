@@ -14,7 +14,6 @@ public class AuthTokenRepositoryTests
     [Theory]
     [InlineData(null, "client_credentials", "https://identity.example/token")]
     [InlineData("client_credentials", "client_credentials", "https://identity.example/token")]
-    [InlineData("PASSWORD", "password", "https://identity.example/token")]
     [InlineData(" \t", "client_credentials", "http://localhost/token")]
     public async Task GetAccessTokenAsync_PostsConfiguredForm(string? grantType, string expectedGrant, string tokenUrl)
     {
@@ -49,16 +48,8 @@ public class AuthTokenRepositoryTests
         Assert.Equal("client & id", form["client_id"]);
         Assert.Equal("secret+value", form["client_secret"]);
         Assert.Equal("read write", form["scope"]);
-        if (expectedGrant == "password")
-        {
-            Assert.Equal("user@example.test", form["username"]);
-            Assert.Equal("password & value", form["password"]);
-        }
-        else
-        {
-            Assert.False(form.ContainsKey("username"));
-            Assert.False(form.ContainsKey("password"));
-        }
+        Assert.False(form.ContainsKey("username"));
+        Assert.False(form.ContainsKey("password"));
     }
 
     [Theory]
@@ -141,9 +132,6 @@ public class AuthTokenRepositoryTests
     [InlineData("clientId", "other-client")]
     [InlineData("clientSecret", "rotated-secret")]
     [InlineData("scope", "other-scope")]
-    [InlineData("username", "other-user")]
-    [InlineData("password", "other-password")]
-    [InlineData("grant_type", "client_credentials")]
     public async Task GetAccessTokenAsync_IsolatesCacheByAuthenticationConfiguration(string key, string value)
     {
         var requests = 0;
@@ -152,9 +140,7 @@ public class AuthTokenRepositoryTests
         var repository = Repository(provider);
         var settings = new Dictionary<string, string?>
         {
-            ["grant_type"] = "password",
-            ["username"] = "user",
-            ["password"] = "password"
+            ["grant_type"] = "client_credentials"
         };
         Assert.Equal("token-1", (await repository.GetAccessTokenAsync(Configuration(settings))).Value);
         settings[key] = value;
@@ -273,8 +259,7 @@ public class AuthTokenRepositoryTests
     [InlineData("clientId", " ", "OAuth2.InvalidClientId")]
     [InlineData("clientSecret", null, "OAuth2.InvalidClientSecret")]
     [InlineData("grant_type", "unsupported", "OAuth2.InvalidGrantType")]
-    [InlineData("username", null, "OAuth2.InvalidUsername")]
-    [InlineData("password", "", "OAuth2.InvalidPassword")]
+    [InlineData("grant_type", "password", "OAuth2.InvalidGrantType")]
     public async Task GetAccessTokenAsync_RejectsInvalidConfigurationBeforeSending(string key, string? value, string errorCode)
     {
         var requests = 0;
@@ -285,9 +270,7 @@ public class AuthTokenRepositoryTests
         }));
         var configuration = Configuration(new()
         {
-            ["grant_type"] = "password",
-            ["username"] = "user",
-            ["password"] = "password",
+            ["grant_type"] = "client_credentials",
             [key] = value
         });
 

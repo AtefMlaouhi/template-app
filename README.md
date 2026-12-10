@@ -50,7 +50,7 @@ POST /v1/api/items
 | Persistence | EF Core SQL Server, 2 contexts (`AppDbContext`, `MassTransitDbContext`) on shared connection, retry, audit, soft delete, optimistic concurrency (`Version`) |
 | Jobs | Hangfire (SQL storage, `hangfire` schema), correlation propagated, dashboard protected by Keycloak OIDC, recurring job `purge-deleted-items` |
 | Security | Keycloak JWT; default policy `Reader` (role `read`), write `User` (`write`), admin `Admin` (`admin`); CORS limited to configured origins |
-| External services | Item catalog follows mandatory `UseFake`; GitHub always uses the public Refit client with correlation, tracing and metrics |
+| External services | Item catalog follows mandatory `UseFake`; the GitHub Refit demo uses OAuth2 client credentials, correlation, tracing and metrics |
 | Startup | `ValidateOnBuild` + `ValidateScopes` in all environments: missing dependency fails startup |
 | Errors | `IExceptionHandler` → ProblemDetails; exception details only in Development/Localhost |
 | Observability | Serilog (JSON, Elasticsearch, Seq), OpenTelemetry (OTLP, Prometheus, Zipkin), correlation ID HTTP → messages → jobs |
@@ -64,13 +64,21 @@ Common presentation services and pipeline are configured via `Egma.Technical.Htt
 `CreateItemCommandHandler` awaits `IGitHubService.TryGetRepositoryAsync` before
 creating the item. The infrastructure implementation uses `IGitHubApi`, a Refit
 interface implementing `IExternalService`, registered with
-`AddExternalService<IGitHubApi>(..., useOAuth2: false)`.
+`AddExternalService<IGitHubApi>(...)`.
 
 - The public request is `GET https://api.github.com/repos/dotnet/runtime`.
-- No token, item name/description or other item data is sent. The client supplies
+- `AuthTokenRepository` acquires an OAuth2 `client_credentials` token from the
+  configured token URL, caches it until expiration minus 10 seconds, and the
+  authorization handler sends it as `Authorization: Bearer <token>`.
+- No item name/description or other item data is sent. The client supplies
   GitHub's required User-Agent and JSON Accept headers.
-- The request has a 3-second timeout and no retry; creation may wait for this
-  bounded observation.
+- The request has a 3-second timeout including token acquisition, with no retry;
+  creation may wait for this bounded observation.
+- `AddExternalService` automatically registers the technical package's shared
+  `ExternalServiceErrorHandler`, which owns timeout handling and failure logging.
+  `AddGitHubService` selects a three-second timeout. Transport/token errors become explicit HTTP 502
+  responses and timeouts become HTTP 504 responses, never synthetic successes.
+  `GitHubService` only sends the request and disposes its response.
 - HTTP errors (including rate limiting), transport errors and timeouts are
   logged and ignored. The response is disposed and does not change the item,
   its domain events, persistence, outbox or response.
@@ -81,10 +89,28 @@ interface implementing `IExternalService`, registered with
 - GitHub is not registered as a readiness dependency, so its availability
   does not gate the application.
 
-Configure `ExternalServices:GitHub:BaseUrl` in `appsettings.{Environment}.json`
-(`https://api.github.com` in `appsettings.Localhost.json`). The reference
-`appsettings.json` only declares an empty `BaseUrl`. Tests replace the HTTP
-transport or `IGitHubService` explicitly and do not contact GitHub.
+Configure `ExternalServices:GitHub:BaseUrl` and `ExternalServices:GitHub:OAuth2`
+in `appsettings.{Environment}.json`. Localhost uses the local Keycloak realm
+configured by `Auth:Authority`, with the confidential service-account client
+`egma-external-services-demo` and the named token HTTP client `githubApi`.
+The client uses `client_credentials`, with no additional scope required.
+Put only the matching secret under
+`ExternalServices:GitHub:OAuth2:clientSecret` in
+`appsettings.Localhost.secrets.json`. Only the `client_credentials` grant is supported.
+If recreating the Keycloak realm, create this client with client authentication
+and service accounts enabled; leave browser flows and direct access grants disabled.
+Development, Uat and Prod still require their own provider settings and secrets.
+
+This is a demonstration of `AuthTokenRepository`, **not GitHub's OAuth flow**:
+GitHub does not support `client_credentials` and will reject a token from an
+unrecognized issuer. Set the API `BaseUrl` to an API that trusts that issuer for
+a successful authenticated business request. Token acquisition or GitHub
+rejection does not block item creation. Empty/missing token credentials produce
+a logged failure rather than an anonymous fallback.
+
+The reference `appsettings.json` contains only empty configuration fields. Tests
+stub both the token endpoint and GitHub transport; they verify the real
+repository/authorization pipeline without contacting either external system.
 
 ## Running locally
 
@@ -150,6 +176,7 @@ then environment variables (which take final precedence). The existing
 | --- | --- |
 | `UseFake` | **Mandatory.** Selects fake/real item catalog only; GitHub always uses its real public API client |
 | `ExternalServices:GitHub:BaseUrl` | Public GitHub API URL (`https://api.github.com`), observed before item creation with a 3-second timeout |
+| `ExternalServices:GitHub:OAuth2` | Demonstration token endpoint/client/scope for `AuthTokenRepository`, using `client_credentials`; `clientSecret` belongs in the environment secrets file |
 | `ConnectionStrings:Default` | SQL Server (data, outbox, Hangfire) |
 | `Options:AppSchema` / `Options:MassTransitSchema` | SQL schemas (must match migrations) |
 | `Messaging:RabbitMq` | Host, port, vhost, credentials |

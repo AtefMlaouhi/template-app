@@ -22,9 +22,12 @@ Register the API with its own configuration section:
 using Egma.Technical.ExternalServices;
 
 builder.Services.AddExternalService<IPartnerApi>(
-    builder.Configuration.GetSection("ExternalServices:Partner"))
-    .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(30));
+    builder.Configuration.GetSection("ExternalServices:Partner"));
 ```
+
+Configure the optional `Timeout` value in the service's configuration section as
+a `TimeSpan` string, for example `"Timeout": "00:00:30"`. It defaults to 100
+seconds; `"Timeout": "-00:00:00.001"` disables the deadline.
 
 Inject `IPartnerApi` directly. `AddExternalService<TApi>` returns an
 `IHttpClientBuilder`, so callers can configure the HTTP client, primary handler
@@ -32,32 +35,43 @@ or additional delegating handlers. Pass a `RefitSettings` argument when custom
 serialization or other Refit settings are needed.
 
 By default, configuration requires an absolute HTTP/HTTPS `BaseUrl` and an
-`OAuth2` section using the token configuration below. OAuth2 repository/client
-registration is automatic; memory caching still comes from `AddPresentation`,
-or an explicit `AddMemoryCache()` in standalone applications.
+`OAuth2` section using the token configuration below. Set `UseOAuth2` to `false`
+in the service section for public APIs; when omitted, it defaults to `true`.
+OAuth2 repository/client registration is automatic; memory caching still comes
+from `AddPresentation`, or an explicit `AddMemoryCache()` in standalone
+applications.
 
 For a public API, explicitly disable OAuth2:
 
-```csharp
-builder.Services.AddExternalService<IPublicApi>(
-    builder.Configuration.GetSection("ExternalServices:Public"),
-    useOAuth2: false);
+```json
+{
+  "ExternalServices": {
+    "Public": {
+      "BaseUrl": "https://public.example",
+      "UseOAuth2": false
+    }
+  }
+}
 ```
 
 This mode only requires `BaseUrl`. It retains correlation, tracing, metrics and
 logs, but does not register the OAuth2 repository/client or authorization handler.
 It does not remove authorization headers explicitly declared by the Refit API.
-The default remains protected: omitting `OAuth2` without this opt-out is an error.
+The default remains protected: omitting `OAuth2` without setting
+`UseOAuth2` to `false` is an error.
 
 The handlers run in this order:
 
 1. **Observability:** an `external_service.request` logical span, duration and
    request-count metrics, and a structured completion log.
-2. **Correlation:** preserve an explicit `x-correlation-id`, otherwise use
+2. **Error handling:** automatically log non-success HTTP responses, preserve
+   their status/body, convert transport/token exceptions to HTTP 502 and
+   dependency timeouts to HTTP 504. Caller cancellation is propagated.
+3. **Correlation:** preserve an explicit `x-correlation-id`, otherwise use
    `CorrelationContext.Current`, the current W3C trace ID, or a generated ID.
    The ID is ambient during the call and restored afterward. This also works in
    Hangfire jobs and MassTransit consumers without an HTTP request.
-3. **Authorization:** acquire the service's OAuth2 token through
+4. **Authorization:** acquire the service's OAuth2 token through
    `IAuthTokenRepository` and set `Authorization: Bearer <token>`, replacing any
    pre-existing authorization header.
 
@@ -66,17 +80,25 @@ client using `AddAuthTokenRepository(name)` when it needs its own timeout or
 transport settings; the authorization handler is not installed on token clients,
 avoiding recursive token acquisition.
 
-Token errors prevent the business HTTP request. The authorization handler throws
-the existing `ExternalServiceException` with HTTP 502 and the OAuth2 error code,
-without exposing token response details. Refit 10 wraps exceptions from the send
-pipeline, including token failures and cancellation, in `ApiRequestException`;
-inspect `InnerException` for the original exception. The existing
-`ExternalServiceExceptionHandler` recognizes wrapped token failures and maps them
-to HTTP 502 problem details. Cancellation is forwarded to token acquisition and
-HTTP sending, rather than converted to an authentication error.
+`ExternalServiceErrorHandler` belongs to the technical package and is installed
+for every `AddExternalService` registration, including public clients. Token
+errors prevent the business HTTP request and become safe HTTP 502 responses.
+HTTP error responses, including all 4xx/5xx statuses, are logged without exposing
+bodies, tokens, credentials or raw exception messages; their original status and
+body are preserved. No error becomes a synthetic success, and no retry is added.
 
-Business API responses and transport exceptions retain normal Refit behavior;
-this abstraction does not convert them to `ErrorOr<T>`.
+The configured `Timeout` covers both token acquisition and HTTP sending. Set it
+in the service's configuration section, not through `HttpClient.Timeout`: the
+latter is infinite so the handler can distinguish its deadline from caller
+cancellation. Nonpositive values other than infinite and values greater than
+`Int32.MaxValue` milliseconds are rejected.
+
+Refit retains its return-type semantics: methods returning `HttpResponseMessage`
+receive failure responses, while methods returning a DTO/string throw
+`ApiException` for non-success statuses, including generated HTTP 502/504.
+Caller cancellation still propagates as `ApiRequestException` wrapping an
+`OperationCanceledException` in Refit 10. Unexpected exceptions are not swallowed.
+This abstraction does not convert business results to `ErrorOr<T>`.
 
 ### Tracing and observability
 
@@ -181,10 +203,34 @@ control. Use HTTPS for token endpoints outside local development.
 - `httpClientName` selects the named HTTP client. If absent or null, it defaults to
   `Egma.Technical.OAuth2`. Empty or whitespace-only names are rejected.
 - `grant_type` defaults to `client_credentials`. An explicit `client_credentials`
-  value is also supported.
-- The legacy `password` grant requires `username` and `password`. Prefer
-  `client_credentials` for service-to-service authentication.
+  value is also supported; no other grant types are supported.
 - `scope` is optional.
+
+### GitHub client-credentials demonstration
+
+The application GitHub example uses this same `OAuth2` section under
+`ExternalServices:GitHub`, not a GitHub App.
+`AddGitHubService` enables the existing authorization handler, which calls
+`IAuthTokenRepository`, then attaches the returned bearer token to the Refit call.
+The GitHub configuration selects a three-second timeout for the shared
+`ExternalServiceErrorHandler` automatically installed by `AddExternalService`.
+There is no GitHub-specific error handler. Because this API returns
+`HttpResponseMessage`, `GitHubService` only sends the request and disposes the
+response; logged HTTP/token/transport failures do not block item creation.
+Localhost uses the local Keycloak token endpoint for the realm in `Auth:Authority`,
+the confidential service-account client `egma-external-services-demo`, and the
+named token HTTP client `githubApi`. No additional scope is required.
+The client must have client authentication and service accounts enabled, with
+standard, implicit and direct access grant flows disabled. Recreate this client
+if resetting the local Keycloak realm. Store its client secret in
+`appsettings.Localhost.secrets.json` at
+`ExternalServices:GitHub:OAuth2:clientSecret`.
+Other environments require their own provider settings and matching secrets.
+
+GitHub itself does not support the `client_credentials` grant and does not trust
+arbitrary provider tokens. This configuration demonstrates token acquisition and
+attachment, not a way to authenticate to GitHub with an unrelated issuer. The
+application logs token/API failures and continues creating the item.
 
 ## Cache and renewal
 
@@ -195,8 +241,7 @@ control. Use HTTPS for token endpoints outside local development.
 - HTTP request duration is deducted from the `expires_in` cache lifetime.
 - Tokens with at most 10 seconds remaining are returned but not cached.
 - Cache entries are isolated by HTTP client name, token endpoint, grant, client
-  credentials, scope and, for the password grant, user credentials. Authentication
-  configuration is hashed in cache keys.
+  credentials and scope. Authentication configuration is hashed in cache keys.
 - A `SemaphoreSlim` serializes acquisition and renewal. The cache is checked again
   after acquiring the lock, so waiting callers reuse the newly acquired token.
 - Renewal happens on demand, using the configured grant, not through a background
@@ -215,16 +260,16 @@ across application instances.
 
 ## Error codes
 
-| Code | Type | Meaning |
-|---|---|---|
-| `OAuth2.InvalidHttpClientName`, `OAuth2.InvalidTokenUrl`, `OAuth2.InvalidGrantType` | Validation | Invalid client selection, URL or grant |
-| `OAuth2.InvalidClientId`, `OAuth2.InvalidClientSecret` | Validation | Missing client credentials |
-| `OAuth2.InvalidUsername`, `OAuth2.InvalidPassword` | Validation | Missing password-grant credentials |
-| `OAuth2.TokenRequestFailed` | Failure | The token endpoint returned a non-success HTTP status |
-| `OAuth2.Unavailable` | Failure | The token endpoint could not be reached |
-| `OAuth2.Timeout` | Failure | The HTTP request timed out without caller cancellation |
-| `OAuth2.InvalidTokenResponse` | Failure | Missing token, malformed JSON/JWT or invalid expiration |
-| `OAuth2.ExpiredToken` | Failure | The returned token has already expired |
+
+| Code                                                                                | Type       | Meaning                                                 |
+| ------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------- |
+| `OAuth2.InvalidHttpClientName`, `OAuth2.InvalidTokenUrl`, `OAuth2.InvalidGrantType` | Validation | Invalid client selection, URL or grant                  |
+| `OAuth2.InvalidClientId`, `OAuth2.InvalidClientSecret`                              | Validation | Missing client credentials                              |
+| `OAuth2.TokenRequestFailed`                                                         | Failure    | The token endpoint returned a non-success HTTP status   |
+| `OAuth2.Unavailable`                                                                | Failure    | The token endpoint could not be reached                 |
+| `OAuth2.Timeout`                                                                    | Failure    | The HTTP request timed out without caller cancellation  |
+| `OAuth2.InvalidTokenResponse`                                                       | Failure    | Missing token, malformed JSON/JWT or invalid expiration |
+| `OAuth2.ExpiredToken`                                                               | Failure    | The returned token has already expired                  |
 
 ## Tests and coverage
 

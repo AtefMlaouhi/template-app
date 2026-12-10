@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Diagnostics;
 using Egma.Technical.Abstractions.Repositories;
 using Egma.Technical.Correlation;
@@ -27,7 +28,7 @@ public sealed class GitHubItemCreationTests
     [InlineData("network")]
     [InlineData("timeout")]
     [InlineData("client-timeout")]
-    public async Task Create_CallsPublicGitHubBeforeAddingItem_AndCommitsRegardlessOfGitHubOutcome(string outcome)
+    public async Task Create_CallsAuthenticatedGitHubBeforeAddingItem_AndCommitsRegardlessOfGitHubOutcome(string outcome)
     {
         var events = new List<string>();
         var logger = Substitute.For<ILogger>();
@@ -38,7 +39,8 @@ public sealed class GitHubItemCreationTests
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Equal("https://api.github.com/repos/dotnet/runtime", request.RequestUri!.AbsoluteUri);
             Assert.Null(request.Content);
-            Assert.Null(request.Headers.Authorization);
+            Assert.Equal("Bearer", request.Headers.Authorization!.Scheme);
+            Assert.Equal("github-test-access-token", request.Headers.Authorization.Parameter);
             Assert.Equal("Egma.Template/1.0", request.Headers.UserAgent.ToString());
             Assert.Contains(request.Headers.Accept, header => header.MediaType == "application/vnd.github+json");
             Assert.Equal("create-item-correlation", Assert.Single(request.Headers.GetValues(CorrelationContext.HeaderName)));
@@ -95,7 +97,7 @@ public sealed class GitHubItemCreationTests
         else
         {
             Assert.NotEmpty(warnings);
-            Assert.Contains(warnings, message => message!.Contains("Item creation will continue.", StringComparison.Ordinal));
+            Assert.Contains(warnings, message => message!.Contains("ExternalServices:GitHub", StringComparison.Ordinal));
         }
         Assert.All(warnings, message => Assert.DoesNotContain("sensitive", message));
         if (outcome is "timeout" or "client-timeout")
@@ -107,33 +109,38 @@ public sealed class GitHubItemCreationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task GitHubService_LogsDirectTransportAndTimeoutFailuresWithoutThrowing(bool timeout)
+    public async Task GitHubClient_ReturnsExplicitFailureResponseAndLogsTransportErrors(bool timeout)
     {
-        var api = Substitute.For<IGitHubApi>();
-        api.GetRepositoryAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException<HttpResponseMessage>(
-            timeout ? new TaskCanceledException("sensitive-timeout") : new HttpRequestException("sensitive-network")));
         var logger = Substitute.For<ILogger>();
         logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
-        using var provider = CreateProvider((_, _) => throw new InvalidOperationException("The substituted API should be used."),
-            logger, api);
+        using var provider = CreateProvider((_, _) => Task.FromException<HttpResponseMessage>(
+            timeout ? new TaskCanceledException("sensitive-timeout") : new HttpRequestException("sensitive-network")), logger);
         using var scope = provider.CreateScope();
 
-        await scope.ServiceProvider.GetRequiredService<IGitHubService>().TryGetRepositoryAsync(CancellationToken.None);
+        using var response = await scope.ServiceProvider.GetRequiredService<IGitHubApi>()
+            .GetRepositoryAsync(CancellationToken.None);
 
+        Assert.False(response.IsSuccessStatusCode);
+        Assert.Equal(timeout ? HttpStatusCode.GatewayTimeout : HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Equal("https://api.github.com/repos/dotnet/runtime", response.RequestMessage!.RequestUri!.AbsoluteUri);
         Assert.Contains(logger.ReceivedCalls(), call => call.GetMethodInfo().Name == "Log"
             && Equals(call.GetArguments()[0], LogLevel.Warning));
     }
 
-    [Fact]
-    public async Task Create_DoesNotSwallowCallerCancellationDuringGitHubRequest()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Create_DoesNotSwallowCallerCancellation(bool duringTokenAcquisition)
     {
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var provider = CreateProvider(async (_, cancellationToken) =>
+        async Task<HttpResponseMessage> WaitForCancellationAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             entered.SetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             return new HttpResponseMessage(HttpStatusCode.OK);
-        });
+        }
+        using var provider = CreateProvider(WaitForCancellationAsync,
+            acquireToken: duringTokenAcquisition ? WaitForCancellationAsync : null);
         using var scope = provider.CreateScope();
         using var cancellation = new CancellationTokenSource();
         var repository = Substitute.For<IItemRepository>();
@@ -160,18 +167,26 @@ public sealed class GitHubItemCreationTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["UseFake"] = "true",
-            ["ExternalServices:GitHub:BaseUrl"] = "https://api.github.com",
             ["ConnectionStrings:Default"] = "Server=localhost;Database=egma;",
             ["Redis:Enabled"] = "false",
             ["Redis:ConnectionString"] = "localhost:6379,abortConnect=false"
         });
+        builder.Configuration.AddInMemoryCollection(GitHubConfiguration());
+        builder.Services.AddMemoryCache();
         builder.AddInfrastructure(builder.Configuration);
         var requests = 0;
+        var tokenRequests = 0;
         builder.Services.ConfigureAll<HttpClientFactoryOptions>(options =>
             options.HttpMessageHandlerBuilderActions.Add(handlerBuilder =>
                 handlerBuilder.PrimaryHandler = new StubGitHubHandler((request, _) =>
                 {
+                    if (request.RequestUri!.AbsoluteUri == "https://identity.example/token")
+                    {
+                        tokenRequests++;
+                        return Task.FromResult(TokenResponse());
+                    }
                     Assert.Equal("https://api.github.com/repos/dotnet/runtime", request.RequestUri!.AbsoluteUri);
+                    Assert.Equal("github-test-access-token", request.Headers.Authorization!.Parameter);
                     requests++;
                     return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
                 })));
@@ -181,6 +196,7 @@ public sealed class GitHubItemCreationTests
         await scope.ServiceProvider.GetRequiredService<IGitHubService>().TryGetRepositoryAsync(CancellationToken.None);
 
         Assert.Equal(1, requests);
+        Assert.Equal(1, tokenRequests);
     }
 
     [Fact]
@@ -205,28 +221,136 @@ public sealed class GitHubItemCreationTests
         await unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task GitHub_UsesClientCredentialsTokenAndReusesItAcrossCalls()
+    {
+        var events = new List<string>();
+        using var provider = CreateProvider((request, _) =>
+        {
+            events.Add("github");
+            Assert.Equal("Bearer", request.Headers.Authorization!.Scheme);
+            Assert.Equal("github-test-access-token", request.Headers.Authorization.Parameter);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        }, acquireToken: async (request, cancellationToken) =>
+        {
+            events.Add("token");
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("https://identity.example/token", request.RequestUri!.AbsoluteUri);
+            Assert.Null(request.Headers.Authorization);
+            var form = (await request.Content!.ReadAsStringAsync(cancellationToken)).Split('&')
+                .Select(pair => pair.Split('=', 2))
+                .ToDictionary(pair => WebUtility.UrlDecode(pair[0]), pair => WebUtility.UrlDecode(pair[1]));
+            Assert.Equal("client_credentials", form["grant_type"]);
+            Assert.Equal("github-test-client", form["client_id"]);
+            Assert.Equal("github-test-secret", form["client_secret"]);
+            Assert.Equal("partner.read", form["scope"]);
+            Assert.False(form.ContainsKey("username"));
+            Assert.False(form.ContainsKey("password"));
+            return TokenResponse();
+        });
+        using var firstScope = provider.CreateScope();
+        using var secondScope = provider.CreateScope();
+
+        await firstScope.ServiceProvider.GetRequiredService<IGitHubService>().TryGetRepositoryAsync(CancellationToken.None);
+        await secondScope.ServiceProvider.GetRequiredService<IGitHubService>().TryGetRepositoryAsync(CancellationToken.None);
+
+        Assert.Equal(new[] { "token", "github", "github" }, events);
+    }
+
+    [Theory]
+    [InlineData("http")]
+    [InlineData("network")]
+    [InlineData("timeout")]
+    [InlineData("invalid-json")]
+    [InlineData("client-timeout")]
+    public async Task Create_StillCommitsWhenOAuth2TokenAcquisitionFails(string failure)
+    {
+        var requests = 0;
+        var tokenRequests = 0;
+        var logger = Substitute.For<ILogger>();
+        logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
+        using var provider = CreateProvider((_, _) =>
+        {
+            requests++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        }, logger, acquireToken: (_, cancellationToken) =>
+        {
+            tokenRequests++;
+            if (failure == "network")
+                throw new HttpRequestException("sensitive-network-details");
+            if (failure == "timeout")
+                throw new TaskCanceledException("sensitive-timeout-details");
+            if (failure == "client-timeout")
+                return WaitForTimeoutAsync(cancellationToken);
+            return Task.FromResult(new HttpResponseMessage(
+                failure == "http" ? HttpStatusCode.Unauthorized : HttpStatusCode.OK)
+            {
+                Content = new StringContent("sensitive-invalid-response")
+            });
+        });
+        using var scope = provider.CreateScope();
+        var repository = Substitute.For<IItemRepository>();
+        var unitOfWork = Substitute.For<IUnityOfWork>();
+        unitOfWork.CommitAsync(Arg.Any<CancellationToken>()).Returns(ErrorOrFactory.From(1));
+        var gitHub = scope.ServiceProvider.GetRequiredService<IGitHubService>();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+
+        var result = await TransactionalCommandHandler.Create(unitOfWork,
+                postCommit => new CreateItemCommandHandler(repository, postCommit, gitHub))
+            .Handle(new CreateItemCommand("Apple", null), cancellation.Token);
+
+        Assert.False(result.IsError);
+        Assert.Equal("Apple", result.Value.Name);
+        Assert.Equal(1, tokenRequests);
+        Assert.Equal(0, requests);
+        await repository.Received(1).AddAsync(Arg.Any<Item>(), Arg.Any<CancellationToken>());
+        await unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+        var warnings = logger.ReceivedCalls().Where(call => call.GetMethodInfo().Name == "Log"
+                && Equals(call.GetArguments()[0], LogLevel.Warning))
+            .Select(call => call.GetArguments()[2]?.ToString()).ToArray();
+        Assert.NotEmpty(warnings);
+        Assert.All(warnings, message => Assert.DoesNotContain("sensitive", message));
+    }
+
     private static ServiceProvider CreateProvider(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send,
         ILogger? logger = null,
-        IGitHubApi? api = null)
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? acquireToken = null)
     {
         var services = new ServiceCollection();
+        services.AddMemoryCache();
         if (logger is not null)
         {
             var factory = Substitute.For<ILoggerFactory>();
             factory.CreateLogger(Arg.Any<string>()).Returns(logger);
             services.AddSingleton(factory);
         }
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["ExternalServices:GitHub:BaseUrl"] = "https://api.github.com"
-        }).Build().GetSection("ExternalServices:GitHub");
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(GitHubConfiguration())
+            .Build().GetSection("ExternalServices:GitHub");
         services.AddGitHubService(configuration)
             .ConfigurePrimaryHttpMessageHandler(() => new StubGitHubHandler(send));
-        if (api is not null)
-            services.AddSingleton(api);
+        services.AddHttpClient("githubApi")
+            .ConfigurePrimaryHttpMessageHandler(() => new StubGitHubHandler(
+                acquireToken ?? ((_, _) => Task.FromResult(TokenResponse()))));
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
+
+    private static Dictionary<string, string?> GitHubConfiguration() => new()
+    {
+        ["ExternalServices:GitHub:BaseUrl"] = "https://api.github.com",
+        ["ExternalServices:GitHub:Timeout"] = "00:00:03",
+        ["ExternalServices:GitHub:OAuth2:httpClientName"] = "githubApi",
+        ["ExternalServices:GitHub:OAuth2:tokenUrl"] = "https://identity.example/token",
+        ["ExternalServices:GitHub:OAuth2:grant_type"] = "client_credentials",
+        ["ExternalServices:GitHub:OAuth2:clientId"] = "github-test-client",
+        ["ExternalServices:GitHub:OAuth2:clientSecret"] = "github-test-secret",
+        ["ExternalServices:GitHub:OAuth2:scope"] = "partner.read"
+    };
+
+    private static HttpResponseMessage TokenResponse() => new(HttpStatusCode.OK)
+    {
+        Content = JsonContent.Create(new { access_token = "github-test-access-token", expires_in = 60 })
+    };
 
     private static async Task<HttpResponseMessage> WaitForTimeoutAsync(CancellationToken cancellationToken)
     {

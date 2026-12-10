@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
@@ -8,7 +9,6 @@ using System.Text;
 using System.Text.Json;
 using Egma.Technical.Abstractions.ExternalServices;
 using Egma.Technical.Correlation;
-using Egma.Technical.Exceptions;
 using Egma.Technical.ExternalServices;
 using ErrorOr;
 using Microsoft.Extensions.Configuration;
@@ -213,14 +213,12 @@ public sealed class ExternalServiceTests
             return Task.FromResult(Response());
         });
 
-        var requestException = await Assert.ThrowsAsync<ApiRequestException>(() =>
+        var exception = await Assert.ThrowsAsync<ApiException>(() =>
             provider.GetRequiredService<ITestExternalService>().GetAsync());
-        var exception = Assert.IsType<ExternalServiceException>(requestException.InnerException);
 
         Assert.Equal(0, requests);
-        Assert.Equal("OAuth2.Unavailable", exception.ErrorDetails.Code);
-        Assert.Equal(502, exception.ErrorDetails.StatusCode);
-        Assert.Equal("ExternalServices:Partner", exception.ErrorDetails.Service);
+        Assert.Equal(HttpStatusCode.BadGateway, exception.StatusCode);
+        Assert.DoesNotContain("sensitive", exception.Content ?? string.Empty);
         Assert.DoesNotContain("sensitive", exception.Message);
     }
 
@@ -258,6 +256,7 @@ public sealed class ExternalServiceTests
     [InlineData("http")]
     [InlineData("network")]
     [InlineData("auth")]
+    [InlineData("timeout")]
     [InlineData("canceled")]
     public async Task AddExternalService_RecordsSafeTracesMetricsAndLogs(string scenario)
     {
@@ -293,10 +292,13 @@ public sealed class ExternalServiceTests
         var loggerFactory = Substitute.For<ILoggerFactory>();
         loggerFactory.CreateLogger(Arg.Any<string>()).Returns(logger);
         using var cancellation = new CancellationTokenSource();
-        using var provider = CreateProvider(configuration, repository, (_, token) =>
+        using var provider = CreateProvider(Configuration($"Telemetry-{scenario}",
+            timeout: scenario == "canceled" ? Timeout.InfiniteTimeSpan : null), repository, (_, token) =>
         {
             if (scenario == "network")
                 throw new HttpRequestException("sensitive-network-details");
+            if (scenario == "timeout")
+                throw new TaskCanceledException("sensitive-timeout-details");
             if (scenario == "canceled")
             {
                 cancellation.Cancel();
@@ -310,14 +312,16 @@ public sealed class ExternalServiceTests
 
         if (scenario == "success")
             await api.GetAsync(cancellationToken: cancellation.Token);
-        else if (scenario == "http")
-            await Assert.ThrowsAsync<ApiException>(() => api.GetAsync(cancellationToken: cancellation.Token));
-        else if (scenario == "network")
-            Assert.IsType<HttpRequestException>((await Assert.ThrowsAsync<ApiRequestException>(() =>
-                api.GetAsync(cancellationToken: cancellation.Token))).InnerException);
-        else if (scenario == "auth")
-            Assert.IsType<ExternalServiceException>((await Assert.ThrowsAsync<ApiRequestException>(() =>
-                api.GetAsync(cancellationToken: cancellation.Token))).InnerException);
+        else if (scenario != "canceled")
+        {
+            var exception = await Assert.ThrowsAsync<ApiException>(() => api.GetAsync(cancellationToken: cancellation.Token));
+            Assert.Equal(scenario switch
+            {
+                "http" => HttpStatusCode.ServiceUnavailable,
+                "timeout" => HttpStatusCode.GatewayTimeout,
+                _ => HttpStatusCode.BadGateway
+            }, exception.StatusCode);
+        }
         else
             Assert.IsAssignableFrom<OperationCanceledException>((await Assert.ThrowsAsync<ApiRequestException>(() =>
                 api.GetAsync(cancellationToken: cancellation.Token))).InnerException);
@@ -329,6 +333,8 @@ public sealed class ExternalServiceTests
         Assert.Equal(parent.SpanId, activity.ParentSpanId);
         Assert.Equal(ActivityKind.Internal, activity.Kind);
         Assert.Equal(outcome, activity.GetTagItem("external_service.outcome"));
+        if (scenario is "network" or "auth" or "timeout")
+            Assert.Equal(scenario == "timeout" ? 504 : 502, activity.GetTagItem("http.response.status_code"));
         Assert.Equal(parent.TraceId.ToHexString(), activity.GetTagItem("application.correlation_id"));
         Assert.Equal(scenario == "success" ? ActivityStatusCode.Unset : ActivityStatusCode.Error, activity.Status);
         Assert.DoesNotContain("sensitive", string.Join(" ", activity.TagObjects.Select(tag => tag.Value)));
@@ -420,12 +426,13 @@ public sealed class ExternalServiceTests
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Public:BaseUrl"] = "https://public.example"
+            ["Public:BaseUrl"] = "https://public.example",
+            ["Public:UseOAuth2"] = "false"
         }).Build().GetSection("Public");
         var repository = TokenRepository();
         var services = new ServiceCollection();
         services.AddSingleton(repository);
-        services.AddExternalService<ITestExternalService>(configuration, useOAuth2: false)
+        services.AddExternalService<ITestExternalService>(configuration)
             .ConfigurePrimaryHttpMessageHandler(() => new StubExternalServiceHandler((request, _) =>
             {
                 Assert.Equal("https://public.example/value", request.RequestUri!.AbsoluteUri);
@@ -438,6 +445,91 @@ public sealed class ExternalServiceTests
         Assert.Equal("ok", await provider.GetRequiredService<ITestExternalService>().GetAsync());
 
         await repository.DidNotReceive().GetAccessTokenAsync(Arg.Any<IConfigurationSection>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AddExternalService_LogsAndPreservesEveryHttpErrorStatus(bool useOAuth2)
+    {
+        var statusCode = 400;
+        var logger = Substitute.For<ILogger>();
+        logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
+        var loggerFactory = Substitute.For<ILoggerFactory>();
+        loggerFactory.CreateLogger(Arg.Any<string>()).Returns(logger);
+        var repository = TokenRepository();
+        using var provider = CreateProvider(Configuration(overrides: new()
+        {
+            ["UseOAuth2"] = useOAuth2.ToString()
+        }), repository, (_, _) =>
+            Task.FromResult(Response("sensitive-response-body", (HttpStatusCode)statusCode)),
+            errorLogger: new Logger<ExternalServiceErrorHandler>(loggerFactory));
+        var api = provider.GetRequiredService<ITestExternalService>();
+
+        for (; statusCode <= 599; statusCode++)
+        {
+            var exception = await Assert.ThrowsAsync<ApiException>(() => api.GetAsync());
+            Assert.Equal((HttpStatusCode)statusCode, exception.StatusCode);
+            Assert.Equal("sensitive-response-body", exception.Content);
+        }
+
+        var warnings = logger.ReceivedCalls().Where(call => call.GetMethodInfo().Name == "Log"
+                && Equals(call.GetArguments()[0], LogLevel.Warning))
+            .Select(call => call.GetArguments()[2]!.ToString()).ToArray();
+        Assert.Equal(200, warnings.Length);
+        Assert.All(warnings, message => Assert.DoesNotContain("sensitive", message));
+        if (!useOAuth2)
+            await repository.DidNotReceive().GetAccessTokenAsync(Arg.Any<IConfigurationSection>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task AddExternalService_AppliesTimeoutToTokenAcquisitionAndSending(bool useOAuth2, bool duringTokenAcquisition)
+    {
+        var repository = TokenRepository();
+        if (duringTokenAcquisition)
+            repository.GetAccessTokenAsync(Arg.Any<IConfigurationSection>(), Arg.Any<CancellationToken>())
+                .Returns(async call =>
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
+                    return (ErrorOr<string>)"unreachable";
+                });
+        var requests = 0;
+        using var provider = CreateProvider(Configuration(
+            timeout: TimeSpan.FromMilliseconds(50),
+            overrides: new() { ["UseOAuth2"] = useOAuth2.ToString() }), repository, async (_, cancellationToken) =>
+        {
+            requests++;
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return Response();
+        });
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        var exception = await Assert.ThrowsAsync<ApiException>(() =>
+            provider.GetRequiredService<ITestExternalService>().GetAsync(cancellationToken: cancellation.Token));
+
+        Assert.Equal(HttpStatusCode.GatewayTimeout, exception.StatusCode);
+        Assert.False(cancellation.IsCancellationRequested);
+        Assert.Equal(duringTokenAcquisition ? 0 : 1, requests);
+    }
+
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(-2L)]
+    [InlineData(2147483648L)]
+    public void AddExternalService_RejectsInvalidTimeoutBeforeRegisteringServices(long milliseconds)
+    {
+        var services = new ServiceCollection();
+
+        Assert.Throws<InvalidOperationException>(() => services.AddExternalService<ITestExternalService>(
+            Configuration(overrides: new()
+            {
+                ["Timeout"] = TimeSpan.FromMilliseconds(milliseconds).ToString("c", CultureInfo.InvariantCulture)
+            })));
+
+        Assert.Empty(services);
     }
 
     [Fact]
@@ -465,12 +557,15 @@ public sealed class ExternalServiceTests
         IAuthTokenRepository repository,
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send,
         RefitSettings? settings = null,
-        ILogger<ExternalServiceObservabilityHandler>? logger = null)
+        ILogger<ExternalServiceObservabilityHandler>? logger = null,
+        ILogger<ExternalServiceErrorHandler>? errorLogger = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton(repository);
         if (logger is not null)
             services.AddSingleton(logger);
+        if (errorLogger is not null)
+            services.AddSingleton(errorLogger);
         services.AddExternalService<ITestExternalService>(configuration, settings)
             .ConfigurePrimaryHttpMessageHandler(() => new StubExternalServiceHandler(send));
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
@@ -487,11 +582,14 @@ public sealed class ExternalServiceTests
     private static IConfigurationSection Configuration(
         string name = "Partner",
         string baseUrl = "https://partner.example",
+        TimeSpan? timeout = null,
         Dictionary<string, string?>? overrides = null)
     {
         var values = new Dictionary<string, string?>
         {
             ["BaseUrl"] = baseUrl,
+            ["Timeout"] = timeout?.ToString("c", CultureInfo.InvariantCulture),
+            ["UseOAuth2"] = "true",
             ["OAuth2:tokenUrl"] = "https://identity.example/token",
             ["OAuth2:clientId"] = $"{name}-client",
             ["OAuth2:clientSecret"] = "test-secret"
