@@ -8,6 +8,7 @@ using System.Diagnostics;
 using Egma.Technical.Authorizations;
 using Egma.Technical.Configurations;
 using Egma.Technical.Extensions;
+using Egma.Technical.ExternalServices;
 using Egma.Technical.Observability.Configurations;
 
 namespace Egma.Technical.Observability;
@@ -177,6 +178,7 @@ public static class WebApplicationObservability
             traceBuilder.AddSource(observabilityConfiguration.TracingExporter ?? builder.Environment.ApplicationName);
             traceBuilder.AddSource(AuthorizationTelemetry.SourceName);
             traceBuilder.AddSource(IdentityProviderTelemetry.SourceName);
+            traceBuilder.AddSource(ExternalServiceTelemetry.SourceName);
 
             traceBuilder.AddSqlClientInstrumentation(option =>
             {
@@ -275,6 +277,7 @@ public static class WebApplicationObservability
             metricBuilder.AddMeter("Microsoft.AspNetCore.Authorization");
             metricBuilder.AddMeter(AuthorizationTelemetry.SourceName);
             metricBuilder.AddMeter(IdentityProviderTelemetry.SourceName);
+            metricBuilder.AddMeter(ExternalServiceTelemetry.SourceName);
             metricBuilder.AddMeter(IdentityProviderTelemetry.IdentityModelMeterName);
             metricBuilder.AddPrometheusExporter();
         });

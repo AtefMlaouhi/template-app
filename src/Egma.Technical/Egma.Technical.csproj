@@ -25,6 +25,8 @@
   <ItemGroup>
     <PackageReference Include="MediatR" />
     <PackageReference Include="ErrorOr" />
+    <PackageReference Include="Refit" />
+    <PackageReference Include="Refit.HttpClientFactory" />
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
     <PackageReference Include="LinqKit" />

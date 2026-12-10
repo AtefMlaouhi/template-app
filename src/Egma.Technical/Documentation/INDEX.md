@@ -12,6 +12,7 @@ Documentation/
 ├── Redis.md                🔴 Redis Cache
 ├── Database.md             🗄️ Database & Interceptors
 ├── Messaging.md            📨 Distributed Messaging
+├── ExternalServices.md     Refit Clients & OAuth2 Access Tokens
 ├── BackgroundJobs.md       ⏰ Scheduled Jobs
 ├── Observability.md        📊 Logging & Tracing
 ├── Correlation.md          🔗 Distributed Tracing
@@ -64,6 +65,12 @@ New to Egma.Technical? Start here:
   **Use cases**: Access the database, monitor performance, and audit activity.
 
 ### 📨 Communication
+- **[ExternalServices.md](./ExternalServices.md)**
+  - Refit external service registration
+  - Correlation, authorization, tracing and metrics handlers
+  - OAuth2 access token acquisition
+  - In-memory caching and serialized renewal
+
 - **[Messaging.md](./Messaging.md)**
   - MassTransit
   - Outbox pattern

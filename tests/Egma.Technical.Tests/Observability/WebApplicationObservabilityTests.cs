@@ -1,6 +1,7 @@
 using System.Net;
 using System.Diagnostics;
 using Egma.Technical.Observability;
+using Egma.Technical.ExternalServices;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.SqlClient;
@@ -10,11 +11,38 @@ using OpenTelemetry.Instrumentation.AspNetCore;
 using OpenTelemetry.Instrumentation.Http;
 using OpenTelemetry.Instrumentation.SqlClient;
 using OpenTelemetry.Instrumentation.EntityFrameworkCore;
+using OpenTelemetry;
+using OpenTelemetry.Trace;
+using OpenTelemetry.Metrics;
 
 namespace Egma.Technical.Tests.Observability;
 
 public class WebApplicationObservabilityTests
 {
+    [Fact]
+    public async Task EnabledTelemetry_ExportsExternalServiceTracesAndMetrics()
+    {
+        var builder = CreateBuilder(true, true, "http://127.0.0.1:1");
+        builder.AddTelemetry();
+        var traces = new ExternalServiceTestExporter<Activity>();
+        var metrics = new ExternalServiceTestExporter<Metric>();
+        builder.Services.AddOpenTelemetry()
+            .WithTracing(tracing => tracing.AddProcessor(new SimpleActivityExportProcessor(traces)))
+            .WithMetrics(metricBuilder => metricBuilder.AddReader(new BaseExportingMetricReader(metrics)));
+        await using var app = builder.Build();
+        _ = app.Services.GetRequiredService<TracerProvider>();
+        var meterProvider = app.Services.GetRequiredService<MeterProvider>();
+
+        using (ExternalServiceTelemetry.Source.StartActivity("external-service-registration-test"))
+            ExternalServiceTelemetry.Record("registration-test", "GET", "success", 200, 1);
+        meterProvider.ForceFlush();
+
+        Assert.Contains(traces.Items, activity =>
+            activity.Source.Name == ExternalServiceTelemetry.SourceName && activity.OperationName == "external-service-registration-test");
+        Assert.Contains(metrics.Items, metric => metric.Name == "egma.external_services.requests");
+        Assert.Contains(metrics.Items, metric => metric.Name == "egma.external_services.duration");
+    }
+
     [Fact]
     public async Task DisabledTelemetry_DoesNotRequireCollectorOrExposeMetrics()
     {

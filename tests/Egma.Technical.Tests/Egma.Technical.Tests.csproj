@@ -9,6 +9,7 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="NSubstitute" />
+    <PackageReference Include="Refit" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Egma.Technical\Egma.Technical.csproj" />

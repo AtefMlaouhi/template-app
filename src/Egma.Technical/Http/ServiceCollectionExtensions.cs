@@ -48,6 +48,7 @@ public static class ServiceCollectionExtensions
         builder.AddApiVersioning();
         builder.AddJsonStringEnumConverters();
         builder.Services.AddHttpContextAccessor();
+        builder.Services.AddMemoryCache();
         builder.Services.AddAntiforgery();
         builder.Services.AddHealthChecks();
         builder.Services.AddExceptionHandling();

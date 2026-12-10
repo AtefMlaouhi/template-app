@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics;
+using Refit;
 
 namespace Egma.Technical.Exceptions;
 
@@ -6,7 +7,13 @@ public sealed partial class ExternalServiceExceptionHandler(ILogger<ExternalServ
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        if (exception is not ExternalServiceException externalServiceException)
+        var externalServiceException = exception switch
+        {
+            ExternalServiceException external => external,
+            ApiRequestException { InnerException: ExternalServiceException external } => external,
+            _ => null
+        };
+        if (externalServiceException is null)
         {
             return false;
         }
