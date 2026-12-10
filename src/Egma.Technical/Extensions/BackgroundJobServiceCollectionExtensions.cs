@@ -1,6 +1,5 @@
 using Hangfire;
 using Hangfire.SqlServer;
-using Microsoft.Extensions.Logging;
 using Egma.Technical.Correlation;
 using Egma.Technical.Jobs;
 using Egma.Technical.Jobs.MemoryManagement;

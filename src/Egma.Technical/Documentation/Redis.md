@@ -87,6 +87,68 @@ Verifies Redis connection health (see [HealthChecks.md](./HealthChecks.md)).
 
 ## 🚀 Configuration
 
+### HybridCache
+
+The technical package provides opt-in HybridCache registration. It does not
+replace `IRedisService` or register a distributed cache unless requested.
+
+```csharp
+using Egma.Technical.Redis;
+
+builder.Services.AddTechnicalHybridCache(builder.Configuration);
+```
+
+For example:
+
+```json
+{
+  "HybridCache": {
+    "UseRedis": true,
+    "RedisInstanceName": "my-service:",
+    "MaximumKeyLength": 512,
+    "MaximumPayloadBytes": 1048576,
+    "Expiration": "00:30:00",
+    "LocalCacheExpiration": "00:05:00"
+  },
+  "Redis": {
+    "ConnectionString": "localhost:6379"
+  }
+}
+```
+
+`UseRedis` defaults to `false`. When enabled, the existing
+`Redis:ConnectionString` is required; credentials should come from a secret
+store. This creates a separate Redis cache connection and does not depend on
+`Redis:Enabled` or `AddRedis`. `RedisInstanceName` is an optional prefix; use
+the same prefix across instances sharing data and distinct prefixes between
+applications. Configuring `UseRedis` when an `IDistributedCache` is already
+registered is an error. When `UseRedis` is false, any separately registered
+`IDistributedCache` is used as L2; without one, only local memory is used.
+
+The other settings are optional and use HybridCache defaults when omitted.
+Durations use .NET `TimeSpan` format. Configured limits and durations must be
+positive. The returned builder also supports HybridCache serializer registration.
+
+Inject `Microsoft.Extensions.Caching.Hybrid.HybridCache` and use
+`GetOrCreateAsync`, `SetAsync`, `RemoveAsync` and `RemoveByTagAsync` directly:
+
+```csharp
+var value = await cache.GetOrCreateAsync(
+    $"item:{itemId}",
+    async token => await repository.GetAsync(itemId, token),
+    tags: ["items"],
+    cancellationToken: cancellationToken);
+
+await cache.RemoveByTagAsync("items", cancellationToken);
+```
+
+Use unambiguous keys that include tenant and authorization boundaries where
+appropriate. Concurrent factory calls for a key are coalesced within one
+HybridCache instance, not across servers. Tag invalidation is logical; data
+remains in storage until expiration. Invalidating a key or tag does not
+immediately clear local caches on other servers, so choose local expiration
+according to the application's consistency requirements.
+
 ### In Program.cs
 
 ```csharp

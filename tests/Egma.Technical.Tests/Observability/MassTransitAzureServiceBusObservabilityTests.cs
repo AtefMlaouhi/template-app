@@ -60,6 +60,21 @@ public class MassTransitAzureServiceBusObservabilityTests
     }
 
     [Fact]
+    public void MassTransitActivity_ExtractsFirstTypeTagWhenMessageTagExists()
+    {
+        using var activity = StartActivity(
+            "MassTransit",
+            "publish",
+            new Dictionary<string, object?>
+            {
+                ["event.type"] = "OrderCreated",
+                ["message.name"] = "order"
+            });
+
+        Assert.Equal("OrderCreated", activity.GetTagItem("messaging.message_type"));
+    }
+
+    [Fact]
     public void AzureServiceBusActivity_EnrichesDestinationAndSubscription()
     {
         using var activity = StartActivity(
@@ -76,6 +91,30 @@ public class MassTransitAzureServiceBusObservabilityTests
         Assert.Equal("Azure Service Bus", activity.GetTagItem("messaging.transport"));
         Assert.Equal("orders", activity.GetTagItem("messaging.azure_service_bus.destination"));
         Assert.Equal("billing", activity.GetTagItem("messaging.azure_service_bus.subscription"));
+    }
+
+    [Theory]
+    [InlineData("entity.name")]
+    [InlineData("topic.name")]
+    public void AzureServiceBusActivity_ExtractsEntityOrTopicWithoutSubscription(string tag)
+    {
+        using var activity = StartActivity(
+            "Azure.Messaging.ServiceBus",
+            "SendMessage",
+            new Dictionary<string, object?> { [tag] = "events" });
+
+        Assert.Equal("events", activity.GetTagItem("messaging.azure_service_bus.destination"));
+        Assert.Null(activity.GetTagItem("messaging.azure_service_bus.subscription"));
+    }
+
+    [Fact]
+    public void AzureServiceBusActivity_DoesNotInventDestinationOrSubscription()
+    {
+        using var activity = StartActivity("Azure.Messaging.ServiceBus", "SendMessage");
+
+        Assert.Null(activity.GetTagItem("messaging.azure_service_bus.destination"));
+        Assert.Null(activity.GetTagItem("messaging.azure_service_bus.subscription"));
+        Assert.Equal("azure_service_bus", activity.GetTagItem(ObservabilityConstants.MESSAGING_SYSTEM));
     }
 
     [Fact]

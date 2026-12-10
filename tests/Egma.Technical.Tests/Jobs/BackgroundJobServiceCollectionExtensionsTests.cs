@@ -3,10 +3,13 @@ namespace Egma.Technical.Tests.Jobs;
 using Egma.Technical.Extensions;
 using Egma.Technical.Jobs;
 using Egma.Technical.Jobs.MemoryManagement;
+using Hangfire;
+using Hangfire.Common;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NSubstitute;
 using Xunit;
 
 public class BackgroundJobServiceCollectionExtensionsTests
@@ -89,48 +92,6 @@ public class BackgroundJobServiceCollectionExtensionsTests
         Assert.Same(builder, result);
     }
 
-    [Fact(Skip = "Requires SQL Server connection")]
-    public void UseBackgroundJobSchedules_ReturnsWebApplication_ForChaining()
-    {
-        // Arrange
-        var builder = WebApplication.CreateBuilder();
-        builder.Configuration["ConnectionStrings:Default"] = "Server=localhost;Database=test;";
-        builder.AddBackgroundJobServices();
-        builder.Services.AddLogging();
-
-        var app = builder.Build();
-
-        // Act
-        var result = app.UseBackgroundJobSchedules();
-
-        // Assert
-        Assert.NotNull(result);
-        Assert.Same(app, result);
-    }
-
-    [Fact(Skip = "Requires SQL Server connection")]
-    public void UseBackgroundJobSchedules_RegistersRecurringJob_Successfully()
-    {
-        // Arrange
-        var builder = WebApplication.CreateBuilder();
-        builder.Configuration["ConnectionStrings:Default"] = "Server=localhost;Database=test;";
-        builder.AddBackgroundJobServices();
-        builder.Services.AddLogging();
-
-        var app = builder.Build();
-
-        // Act & Assert - Should not throw
-        try
-        {
-            app.UseBackgroundJobSchedules();
-        }
-        catch (InvalidOperationException)
-        {
-            // Expected - Hangfire storage may not be available in test environment
-            // But the method should still attempt to register
-        }
-    }
-
     [Fact]
     public void AddBackgroundJobServices_AllowsMultipleCalls_WithoutError()
     {
@@ -169,31 +130,62 @@ public class BackgroundJobServiceCollectionExtensionsTests
     [InlineData("   ")]
     public void AddBackgroundJobServices_ThrowsArgumentException_WithInvalidConnectionString(string connectionString)
     {
-        // Arrange
         var builder = WebApplication.CreateBuilder();
         builder.Configuration["ConnectionStrings:Default"] = connectionString;
 
+        Assert.Throws<ArgumentException>(() => builder.AddBackgroundJobServices());
     }
 
-    [Fact(Skip = "Requires SQL Server connection")]
-    public void UseBackgroundJobSchedules_LogsJobRegistration_OnSuccess()
+    [Theory]
+    [InlineData(null, "*/1 * * * *")]
+    [InlineData("0 */4 * * *", "0 */4 * * *")]
+    public async Task UseBackgroundJobSchedules_RegistersConfiguredJobAndLogsSuccess(string? configuredCron, string expectedCron)
     {
-        // Arrange
+        var manager = Substitute.For<IRecurringJobManager>();
+        var logger = Substitute.For<ILogger>();
+        logger.IsEnabled(LogLevel.Information).Returns(true);
+        var factory = Substitute.For<ILoggerFactory>();
+        factory.CreateLogger("BackgroundJobs").Returns(logger);
         var builder = WebApplication.CreateBuilder();
-        builder.Configuration["ConnectionStrings:Default"] = "Server=localhost;Database=test;";
-        builder.AddBackgroundJobServices();
-        builder.Services.AddLogging(c => c.AddConsole());
+        builder.Configuration["Hangfire:RecurringJobs:MemoryCleanup:Cron"] = configuredCron;
+        builder.Services.AddSingleton(manager);
+        builder.Services.AddSingleton(factory);
+        await using var app = builder.Build();
 
-        var app = builder.Build();
+        var result = app.UseBackgroundJobSchedules();
 
-        // Act & Assert - Should execute without throwing critical errors
-        try
-        {
-            app.UseBackgroundJobSchedules();
-        }
-        catch (InvalidOperationException)
-        {
-            // Expected in test environment without actual DB
-        }
+        Assert.Same(app, result);
+        manager.Received(1).AddOrUpdate("memory-cleanup-job",
+            Arg.Is<Job>(job => job.Type == typeof(MemoryCleanupJob)
+                && job.Method.Name == nameof(MemoryCleanupJob.ExecuteAsync)),
+            expectedCron,
+            Arg.Is<RecurringJobOptions>(options => options.TimeZone.Equals(TimeZoneInfo.Local)
+                && options.MisfireHandling == MisfireHandlingMode.Relaxed));
+        Assert.Contains(logger.ReceivedCalls(), call => call.GetMethodInfo().Name == nameof(ILogger.Log)
+            && Equals(call.GetArguments()[0], LogLevel.Information)
+            && call.GetArguments()[2]!.ToString()!.Contains(expectedCron, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UseBackgroundJobSchedules_LogsAndRethrowsRegistrationErrors()
+    {
+        var manager = Substitute.For<IRecurringJobManager>();
+        var exception = new InvalidOperationException("Storage unavailable");
+        manager.When(value => value.AddOrUpdate(
+                Arg.Any<string>(), Arg.Any<Job>(), Arg.Any<string>(), Arg.Any<RecurringJobOptions>()))
+            .Do(_ => throw exception);
+        var logger = Substitute.For<ILogger>();
+        logger.IsEnabled(LogLevel.Error).Returns(true);
+        var factory = Substitute.For<ILoggerFactory>();
+        factory.CreateLogger("BackgroundJobs").Returns(logger);
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddSingleton(manager);
+        builder.Services.AddSingleton(factory);
+        await using var app = builder.Build();
+
+        Assert.Same(exception, Assert.Throws<InvalidOperationException>(() => app.UseBackgroundJobSchedules()));
+        Assert.Contains(logger.ReceivedCalls(), call => call.GetMethodInfo().Name == nameof(ILogger.Log)
+            && Equals(call.GetArguments()[0], LogLevel.Error)
+            && ReferenceEquals(call.GetArguments()[3], exception));
     }
 }

@@ -33,9 +33,12 @@ using Messaging;
 using Tenants;
 
 [ExcludeFromCodeCoverage]
-public static class ServiceCollectionExtensions
+public static partial class ServiceCollectionExtensions
 {
     private const string ConnectionStringName = "Default";
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Azure Service Bus connection string is not configured or contains placeholders. Azure Service Bus will not be available.")]
+    private static partial void LogAzureServiceBusNotConfigured(ILogger logger);
 
     public static void AddInfrastructure(this WebApplicationBuilder builder, IConfiguration configuration)
     {
@@ -137,7 +140,7 @@ public static class ServiceCollectionExtensions
 
                 if (!isConfigured)
                 {
-                    logger.LogWarning("Azure Service Bus connection string is not configured or contains placeholders. Azure Service Bus will not be available.");
+                    LogAzureServiceBusNotConfigured(logger);
                     return;
                 }
 
