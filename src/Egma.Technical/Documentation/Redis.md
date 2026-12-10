@@ -149,6 +149,47 @@ remains in storage until expiration. Invalidating a key or tag does not
 immediately clear local caches on other servers, so choose local expiration
 according to the application's consistency requirements.
 
+### Decorating a repository
+
+`HybridCachedRepository<TRepository>` is an optional base class for explicit
+decorators. Each application chooses which reads are cached, their keys, tags
+and lifetimes, and when committed writes invalidate them. Register the cache and
+decorate the repository interface with Scrutor:
+
+```csharp
+services.AddTechnicalHybridCache(configuration);
+services.AddScoped<ItemReadRepository>();
+services.AddScoped<IItemReadRepository>(sp => sp.GetRequiredService<ItemReadRepository>());
+services.Decorate<IItemReadRepository, CachedItemReadRepository>();
+```
+
+The template's `CachedItemReadRepository` derives from
+`HybridCachedRepository<IItemReadRepository>`. Its `GetAllAsync` uses
+`GetOrCreateAsync` with a stable key, an item tag and the supplied cancellation
+token. The factory creates its own DI scope and resolves the undecorated
+`ItemReadRepository`. The cached array contains immutable serializable models;
+the returned collection is read-only.
+
+For decorators that also handle writes, forward write operations to `Inner`;
+invalidate the relevant keys or tags only after the transaction commits
+successfully. Failed cache invalidation after commit must be surfaced as a
+post-commit failure: the database transaction has already committed.
+
+Cache factories may outlive the requesting scope when concurrent callers share
+the operation. Use an independently owned DI scope for scoped dependencies and
+do not capture request-scoped state. Include tenant and authorization boundaries
+in cache keys when applicable. Data written outside the decorated unit of work
+is not automatically invalidated; external writers need their own invalidation
+or a suitably short expiration. Concurrent reads and writes and other instances'
+local caches can temporarily serve stale data.
+
+The template's opt-in example caches the item list as read models. Set
+`HybridCache:Items:Enabled` to `true` to enable it. `HybridCache:UseRedis`
+separately selects Redis L2. Its unit-of-work decorator invalidates the item tag
+after every successful commit; failed commits leave the cache untouched. The
+template defaults to a five-minute cache expiration and a 30-second local
+expiration. Other services retain HybridCache's defaults unless configured.
+
 ### In Program.cs
 
 ```csharp

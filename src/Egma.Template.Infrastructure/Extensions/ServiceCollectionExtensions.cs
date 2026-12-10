@@ -51,6 +51,14 @@ public static partial class ServiceCollectionExtensions
         builder.Services.AddHealthCheckService(configuration);
         builder.Services.AddPersistence(configuration);
         builder.Services.AddScoped<IItemRepository, ItemRepository>();
+        builder.Services.AddScoped<ItemReadRepository>();
+        builder.Services.AddScoped<IItemReadRepository>(provider => provider.GetRequiredService<ItemReadRepository>());
+        if (configuration.GetValue<bool>("HybridCache:Items:Enabled"))
+        {
+            builder.Services.AddTechnicalHybridCache(configuration);
+            builder.Services.Decorate<IItemReadRepository, CachedItemReadRepository>();
+            builder.Services.Decorate<IUnityOfWork, ItemCacheInvalidatingUnitOfWork>();
+        }
         builder.Services.AddScoped<PurgeDeletedItemsJob>();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<ICurrentTenantService, CurrentTenantService>();
