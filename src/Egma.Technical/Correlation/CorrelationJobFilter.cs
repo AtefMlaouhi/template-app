@@ -5,10 +5,6 @@ using Serilog.Context;
 
 namespace Egma.Technical.Correlation;
 
-/// <summary>
-/// Stores the current correlation id as a job parameter when a job is created, and restores it (falling back to the
-/// job id for recurring/out-of-request jobs) with <c>JobId</c> and <c>JobName</c> in the log context while the job runs.
-/// </summary>
 public sealed class CorrelationJobFilter : JobFilterAttribute, IClientFilter, IServerFilter
 {
     internal const string CorrelationIdParameter = "CorrelationId";

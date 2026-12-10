@@ -4,7 +4,6 @@ using Technical.Domain.Core;
 using Technical.Domain.Core.Interfaces;
 using Events;
 
-/// <summary>Example aggregate: replace it with your own domain.</summary>
 public sealed class Item : Entity<ItemId>, IAggregateRoot, IDeletable
 {
     public string Name { get; private set; } = string.Empty;

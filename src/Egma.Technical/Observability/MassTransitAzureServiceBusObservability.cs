@@ -2,22 +2,11 @@ using System.Diagnostics;
 
 namespace Egma.Technical.Observability;
 
-/// <summary>
-/// Adds OpenTelemetry observability enhancements for MassTransit → Azure Service Bus interactions.
-/// Tags outgoing messages with Azure Service Bus-specific metadata to distinguish them in traces.
-/// 
-/// This is implemented via an ActivityListener that intercepts all MassTransit-related activities
-/// and enriches them with Azure Service Bus-specific tags and metadata.
-/// </summary>
 internal static class MassTransitAzureServiceBusObservability
 {
     private const string MassTransitSourceName = "MassTransit";
     private const string AzureMessagingSourceName = "Azure.Messaging.ServiceBus";
 
-    /// <summary>
-    /// Registers a global ActivityListener that tags MassTransit activities with Azure Service Bus metadata.
-    /// Call this once during application startup in WebApplicationBuilder configuration.
-    /// </summary>
     internal static ActivityListener AddMassTransitAzureServiceBusObservability()
     {
         var listener = new ActivityListener
@@ -40,9 +29,6 @@ internal static class MassTransitAzureServiceBusObservability
         return listener;
     }
 
-    /// <summary>
-    /// Enrich MassTransit activities with Azure Service Bus context tags.
-    /// </summary>
     private static void EnrichMassTransitActivity(Activity activity)
     {
         // Extract operation type from activity name or operation field
@@ -81,9 +67,6 @@ internal static class MassTransitAzureServiceBusObservability
         }
     }
 
-    /// <summary>
-    /// Enrich Azure Service Bus client activities to mark them as belonging to Azure Service Bus peer service.
-    /// </summary>
     private static void EnrichAzureServiceBusActivity(Activity activity)
     {
         // Mark as Azure Service Bus peer service

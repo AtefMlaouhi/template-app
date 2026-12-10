@@ -3,10 +3,6 @@ namespace Egma.Technical.Exceptions;
 using Egma.Technical.Http;
 using Microsoft.AspNetCore.Mvc;
 
-/// <summary>
-/// Writes ErrorOr errors produced from exceptions as RFC 7807 problem details,
-/// using the same status code mapping as <see cref="EndpointHelper"/>.
-/// </summary>
 internal static class ExceptionProblemDetailsWriter
 {
     internal static async ValueTask<bool> WriteAsync(

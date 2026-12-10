@@ -282,10 +282,6 @@ public static class WebApplicationObservability
             metricBuilder.AddPrometheusExporter();
         });
 
-    /// <summary>
-    /// The application talks to MassTransit, which talks to RabbitMQ: MassTransit spans target the MassTransit service,
-    /// whose own spans (exported by <see cref="MessagingTracing"/>) target RabbitMQ.
-    /// </summary>
     private sealed class MessagingServiceNameProcessor : BaseProcessor<Activity>
     {
         public override void OnEnd(Activity activity)

@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore.Design;
 
 namespace Egma.Template.Infrastructure.Database;
-/// <summary>Design-time factory used by the EF Core tools (migrations).</summary>
 [ExcludeFromCodeCoverage]
 public sealed class MassTransitDbContextFactory : IDesignTimeDbContextFactory<MassTransitDbContext>
 {

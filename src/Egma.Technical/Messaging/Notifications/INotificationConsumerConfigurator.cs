@@ -2,14 +2,8 @@ using MassTransit;
 
 namespace Egma.Technical.Messaging.Notifications;
 
-/// <summary>
-/// Configurator for registering notification consumers with destination support.
-/// </summary>
 public interface INotificationConsumerConfigurator
 {
-    /// <summary>
-    /// Registers a consumer for a specific notification.
-    /// </summary>
     /// <typeparam name="TConsumer">Consumer type</typeparam>
     /// <typeparam name="TNotification">Notification type</typeparam>
     /// <param name="internalQueueName">RabbitMQ queue name for internal notifications</param>

@@ -5,10 +5,6 @@ namespace Egma.Technical.Abstractions.Messaging.Publisher;
 
 using DomainEvents;
 
-/// <summary>
-/// Runs notification handlers one after the other, in an explicit and deterministic order:
-/// <see cref="DomainEventHandlerOrderAttribute"/>, then handler type full name.
-/// </summary>
 public sealed class OrderedNotificationPublisher : INotificationPublisher
 {
     private static readonly ConcurrentDictionary<Type, int> Orders = new();

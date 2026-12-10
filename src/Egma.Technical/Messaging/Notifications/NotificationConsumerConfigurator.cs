@@ -3,9 +3,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Egma.Technical.Messaging.Notifications;
 
-/// <summary>
-/// Implementation of the configurator for registering notification consumers.
-/// </summary>
 public sealed partial class NotificationConsumerConfigurator : INotificationConsumerConfigurator
 {
     private readonly IBusRegistrationConfigurator _configurator;

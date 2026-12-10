@@ -3,9 +3,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Egma.Technical.Messaging.Notifications;
 
-/// <summary>
-/// Base consumer for notifications with destination flag support.
-/// </summary>
 /// <typeparam name="TNotification">Notification type</typeparam>
 public abstract partial class NotificationConsumerBase<TNotification> : IConsumer<TNotification>
     where TNotification : class, INotification
@@ -36,9 +33,6 @@ public abstract partial class NotificationConsumerBase<TNotification> : IConsume
         }
     }
 
-    /// <summary>
-    /// Handles the notification. To be implemented in derived classes.
-    /// </summary>
     protected abstract Task HandleNotificationAsync(TNotification notification, CancellationToken cancellationToken);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "📨 Notification received - CorrelationId: {CorrelationId}, Destination: {Destination}")]

@@ -2,17 +2,11 @@ using MassTransit;
 
 namespace Egma.Technical.Messaging.Notifications;
 
-/// <summary>
-/// Filter for notification consumers that validates the destination flag.
-/// </summary>
 public sealed class NotificationDestinationFilter<T> : IFilter<ConsumeContext<T>>
     where T : class, INotification
 {
     private readonly NotificationDestination _expectedDestination;
 
-    /// <summary>
-    /// Creates a new filter with an expected destination.
-    /// </summary>
     /// <param name="expectedDestination">Expected destination (Internal or External)</param>
     public NotificationDestinationFilter(NotificationDestination expectedDestination)
     {

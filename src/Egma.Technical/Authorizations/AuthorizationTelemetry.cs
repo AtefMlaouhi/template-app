@@ -6,10 +6,6 @@ namespace Egma.Technical.Authorizations;
 
 using Configurations;
 
-/// <summary>
-/// Traces and metrics of authentication (JWT) and authorization decisions. The source and the meter are registered in the
-/// OpenTelemetry pipeline, so they reach every configured exporter (OTLP: SigNoz/Jaeger/Aspire, Zipkin, Prometheus).
-/// </summary>
 public static class AuthorizationTelemetry
 {
     public const string SourceName = "Egma.Template.Authorization";
@@ -48,11 +44,9 @@ public static class AuthorizationTelemetry
     private static readonly Histogram<double> AuthorizationDuration = Meter.CreateHistogram<double>(
         "egma.authorization.duration", unit: "ms", description: "Duration of the authorization decisions.");
 
-    /// <summary>Remembers when token processing started, so that the authentication span has its real duration.</summary>
     public static void MarkAuthenticationStarted(HttpContext httpContext)
         => httpContext.Items[MessageReceivedAtKey] = DateTimeOffset.UtcNow;
 
-    /// <summary>Records the outcome of the authentication as a span (child of the request span) and metrics.</summary>
     public static void RecordAuthentication(
         HttpContext httpContext, string scheme, string outcome, ClaimsPrincipal? principal = null,
         string? failureType = null, string? failureReason = null)
@@ -82,7 +76,6 @@ public static class AuthorizationTelemetry
         }
     }
 
-    /// <summary>Non-sensitive token metadata (issuer, client, expiry): enough to diagnose a realm or client mismatch.</summary>
     private static void SetToken(Activity activity, ClaimsPrincipal? principal)
     {
         if (principal?.Identity?.IsAuthenticated != true)

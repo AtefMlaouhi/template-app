@@ -3,9 +3,6 @@ namespace Egma.Technical.Tests;
 using Microsoft.Extensions.Logging;
 using Xunit.Abstractions;
 
-/// <summary>
-/// Logger implementation for XUnit tests.
-/// </summary>
 public class XUnitLogger<T> : ILogger<T>
 {
     private readonly ITestOutputHelper? _output;

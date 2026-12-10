@@ -13,7 +13,6 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Egma.Technical.Tests.Authorizations;
 
-/// <summary>Checks the "authenticate" spans and the authentication metrics emitted by the JwtBearer events.</summary>
 public sealed class AuthenticationTelemetryTests : IDisposable
 {
     // A unique scheme per test instance isolates its spans and measurements from the tests running in parallel.

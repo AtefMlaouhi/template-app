@@ -2,9 +2,6 @@ using StackExchange.Redis;
 
 namespace Egma.Technical.Redis;
 
-/// <summary>
-/// Redis service implementation providing cache operations.
-/// </summary>
 internal sealed class RedisService : IRedisService
 {
     private readonly IConnectionMultiplexer _connection;

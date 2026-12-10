@@ -6,10 +6,6 @@ using Contract.IntegrationEvents;
 using Domain.Items.Events;
 using Egma.Technical.Abstractions.Messaging;
 
-/// <summary>
-/// Single place deciding which domain events leave the process, and in which shape. Published through the MassTransit
-/// bus outbox, so atomically with the save. Runs after the business handlers of the same event.
-/// </summary>
 [DomainEventHandlerOrder(DomainEventHandlerOrderAttribute.IntegrationEvents)]
 internal sealed class PublishIntegrationEventsOnDomainEvents(IIntegrationEventPublisher publisher) :
     IDomainEventHandler<ItemCreated>,

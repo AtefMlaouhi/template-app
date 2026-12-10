@@ -4,9 +4,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Egma.Technical.Jobs.MemoryManagement;
 
-/// <summary>
-/// Implementation of the memory management service.
-/// </summary>
 public partial class MemoryManagementService : IMemoryManagementService
 {
     private readonly ILogger<MemoryManagementService> _logger;
@@ -134,11 +131,6 @@ public partial class MemoryManagementService : IMemoryManagementService
         }
     }
 
-    /// <summary>
-    /// Trims the unused working set of the process.
-    /// This operation releases non-essential memory to the operating system.
-    /// Note: This operation is only available on Windows via P/Invoke.
-    /// </summary>
     private static void TrimWorkingSet(Process process)
         => TrimWorkingSet(process, RuntimeInformation.IsOSPlatform(OSPlatform.Windows));
 

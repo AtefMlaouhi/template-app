@@ -3,10 +3,6 @@ using SerilogLogContext = Serilog.Context.LogContext;
 
 namespace Egma.Technical.Correlation;
 
-/// <summary>
-/// Adds the current correlation id as the <c>x-correlation-id</c> header of outgoing messages (sent or published,
-/// including through the bus outbox).
-/// </summary>
 public sealed class CorrelationSendFilter<T> : IFilter<SendContext<T>>
     where T : class
 {
@@ -31,10 +27,6 @@ public sealed class CorrelationPublishFilter<T> : IFilter<PublishContext<T>>
     public void Probe(ProbeContext context) => context.CreateFilterScope("correlationPublish");
 }
 
-/// <summary>
-/// Restores the correlation id of a consumed message (header, else conversation id, else message id) and pushes
-/// <c>MessageId</c>, <c>ConversationId</c> and <c>MessageType</c> to the log context while the message is consumed.
-/// </summary>
 public sealed class CorrelationConsumeFilter<T> : IFilter<ConsumeContext<T>>
     where T : class
 {

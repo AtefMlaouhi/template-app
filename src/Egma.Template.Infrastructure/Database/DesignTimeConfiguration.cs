@@ -4,10 +4,6 @@ namespace Egma.Template.Infrastructure.Database;
 
 using Egma.Technical.Configurations;
 
-/// <summary>
-/// Configuration of the Api project for the EF Core tools, for the environment given by <c>ASPNETCORE_ENVIRONMENT</c>
-/// (Localhost by default), so that migrations target the same database as the application.
-/// </summary>
 [ExcludeFromCodeCoverage]
 internal static class DesignTimeConfiguration
 {

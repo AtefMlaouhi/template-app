@@ -4,7 +4,6 @@ using Egma.Technical.Abstractions.Repositories;
 
 namespace Egma.Template.Application.Tests.Helpers;
 
-/// <summary>Runs a command handler through <see cref="TransactionBehavior{TRequest,TResponse}"/>, as the MediatR pipeline does.</summary>
 internal sealed class TransactionalCommandHandler<TCommand, TResponse>
     where TCommand : ICommand<TResponse>
 {

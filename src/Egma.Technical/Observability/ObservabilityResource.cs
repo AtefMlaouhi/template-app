@@ -2,9 +2,6 @@ namespace Egma.Technical.Observability;
 
 using Configurations;
 
-/// <summary>
-/// Single source of truth for the OpenTelemetry resource and OTLP endpoints shared by logs, traces and metrics.
-/// </summary>
 internal static class ObservabilityResource
 {
     internal const string SERVICE_NAME = "service.name";
@@ -28,9 +25,6 @@ internal static class ObservabilityResource
         string.Equals(configuration.Protocol, "http/protobuf", StringComparison.OrdinalIgnoreCase)
         || string.Equals(configuration.Protocol, "HttpProtobuf", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// gRPC uses the collector URI as-is; HTTP/protobuf requires the signal path (e.g. <c>/v1/logs</c>) when the endpoint is set explicitly.
-    /// </summary>
     internal static Uri GetSignalEndpoint(Uri collectorUri, ObservabilityConfiguration configuration, string signal) =>
         UsesHttpProtobuf(configuration)
             ? new Uri(collectorUri, $"{collectorUri.AbsolutePath.TrimEnd('/')}/v1/{signal}")

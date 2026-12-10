@@ -22,11 +22,6 @@ public static class WebApplicationLogging
         builder.AddSemanticLogging(GetElasticsearchOptions(builder.Configuration));
     }
 
-    /// <summary>
-    /// Captures the correlation header of the incoming request (see <c>UseHeaderPropagation</c>). Outgoing HTTP clients opt in with
-    /// <c>services.AddHttpClient&lt;T&gt;().AddHeaderPropagation()</c>; not applied to every client by default because the handler
-    /// throws outside an HTTP request (OTLP exporter, MSAL, background jobs).
-    /// </summary>
     public static void AddHeaderPropagation(this WebApplicationBuilder builder)
     {
         builder.Services.AddHeaderPropagation(options => options.Headers.Add(LogEnricherMiddleware.CorrelationIdHeader));
@@ -146,10 +141,6 @@ public static class WebApplicationLogging
 
     private const string MaskedValue = "***";
 
-    /// <summary>
-    /// Keeps parameter names (useful to diagnose a request) but masks every value: query strings may carry
-    /// personal data or tokens. Example: <c>?page=2&amp;token=abc</c> becomes <c>?page=***&amp;token=***</c>.
-    /// </summary>
     internal static string MaskQueryString(IQueryCollection query) =>
         query.Count == 0
             ? string.Empty

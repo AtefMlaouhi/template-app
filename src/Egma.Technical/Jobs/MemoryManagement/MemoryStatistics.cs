@@ -1,8 +1,5 @@
 namespace Egma.Technical.Jobs.MemoryManagement;
 
-/// <summary>
-/// Process memory statistics.
-/// </summary>
 public class MemoryStatistics
 {
     public long WorkingSetBytes { get; set; }

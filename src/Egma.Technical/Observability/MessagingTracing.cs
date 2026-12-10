@@ -8,15 +8,6 @@ namespace Egma.Technical.Observability;
 
 using Configurations;
 
-/// <summary>
-/// Creates a UNIFIED tracer provider that captures MassTransit, RabbitMQ, and Azure Service Bus activities
-/// in the SAME trace, ensuring the proper gateway topology in Zipkin:
-///   Egma.Template.Api → MassTransit → RabbitMQ (Internal)
-///   Egma.Template.Api → MassTransit → Azure Service Bus (External)
-/// 
-/// RabbitMQ and Azure Service Bus spans are enriched with peer.service tags so Zipkin recognizes them
-/// as dependent services, even though they share the same service.name as MassTransit.
-/// </summary>
 internal static class MessagingTracing
 {
     internal static void AddMessagingTracing(this WebApplicationBuilder builder, ObservabilityConfiguration observabilityConfiguration, Uri collectorUri)
@@ -60,10 +51,6 @@ internal static class MessagingTracing
         builder.Services.AddHostedService(_ => new TracerProviderLifetime(provider.Build()));
     }
 
-    /// <summary>
-    /// Batch processor that modifies messaging spans before export,
-    /// replacing peer.service tag to show RabbitMQ or Azure Service Bus as the actual service being called.
-    /// </summary>
     private sealed class MessagingPeerServiceBatchProcessor : BaseProcessor<Activity>
     {
         // Override OnEnd to intercept before export
@@ -96,7 +83,6 @@ internal static class MessagingTracing
         }
     }
 
-    /// <summary>Manages lifecycle of the unified tracer provider on shutdown.</summary>
     private sealed class TracerProviderLifetime(TracerProvider? provider) : IHostedService, IDisposable
     {
         public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;

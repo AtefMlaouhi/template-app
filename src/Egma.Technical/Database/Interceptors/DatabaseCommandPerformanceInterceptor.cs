@@ -3,10 +3,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Egma.Technical.Database.Interceptors;
 
-/// <summary>
-/// Logs failed database commands (always with the SQL text, to diagnose the error) and slow successful commands
-/// (SQL text only in local/dev environments, as it may contain sensitive data).
-/// </summary>
 public sealed partial class DatabaseCommandPerformanceInterceptor(
     ILogger<DatabaseCommandPerformanceInterceptor> logger,
     IHostEnvironment environment) : DbCommandInterceptor

@@ -1,8 +1,5 @@
 namespace Egma.Technical.Abstractions.Behaviors;
 
-/// <summary>
-/// <c>Then</c>/<c>Switch</c> for pipeline responses only known as <see cref="IErrorOr"/> (ErrorOr provides them on <c>ErrorOr&lt;T&gt;</c> only).
-/// </summary>
 internal static class ErrorOrResponseExtensions
 {
     internal static void Switch(this IErrorOr response, Action onValue, Action<List<Error>> onError)

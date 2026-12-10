@@ -3,16 +3,10 @@ using System.Diagnostics.Metrics;
 
 namespace Egma.Technical.Authorizations;
 
-/// <summary>
-/// Traces and metrics of every call made to the identity provider (Keycloak): OIDC discovery, JWKS (signing keys),
-/// token exchange, userinfo, logout... The source and the meter are registered in the OpenTelemetry pipeline, so the
-/// spans reach every configured exporter (Zipkin, OTLP) and the metrics reach Prometheus/OTLP.
-/// </summary>
 public static class IdentityProviderTelemetry
 {
     public const string SourceName = "Egma.Template.IdentityProvider";
 
-    /// <summary>Meter published by Microsoft.IdentityModel (configuration refreshes, signature validations).</summary>
     public const string IdentityModelMeterName = "MicrosoftIdentityModel_Meter";
 
     public const string PeerService = "keycloak";
@@ -49,14 +43,9 @@ public static class IdentityProviderTelemetry
     private static readonly Counter<long> Interactions = Meter.CreateCounter<long>(
         "egma.idp.interactions", description: "Interactive OpenID Connect flow steps (redirects, callbacks, failures), by scheme, step and outcome.");
 
-    /// <summary>
-    /// Handler to plug as <c>BackchannelHttpHandler</c> of the JwtBearer / OpenIdConnect schemes,
-    /// so that every back-channel call to the identity provider is traced and measured.
-    /// </summary>
     public static HttpMessageHandler CreateBackchannelHandler(string authority)
         => new IdentityProviderTelemetryHandler(authority) { InnerHandler = new HttpClientHandler() };
 
-    /// <summary>Records an interactive OpenID Connect step (redirect to login, callback, sign-out...) as a span and a metric.</summary>
     public static void RecordInteraction(string scheme, string step, string outcome, string? failureType = null, string? failureReason = null)
     {
         Interactions.Add(1,
@@ -150,7 +139,6 @@ public static class IdentityProviderTelemetry
     }
 }
 
-/// <summary>Wraps each back-channel call to the identity provider in an <c>idp {operation}</c> span and records its metrics.</summary>
 internal sealed class IdentityProviderTelemetryHandler(string authority) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

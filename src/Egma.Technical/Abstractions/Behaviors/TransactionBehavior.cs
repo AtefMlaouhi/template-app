@@ -3,10 +3,6 @@ namespace Egma.Technical.Abstractions.Behaviors;
 using Messaging.Commands;
 using Repositories;
 
-/// <summary>
-/// Commits the unit of work once a command handler succeeds; handlers never commit themselves.
-/// Queries, failed commands and commands sent while another command is running are not committed here.
-/// </summary>
 public sealed class TransactionBehavior<TRequest, TResponse>(
     IUnityOfWork unitOfWork,
     CommandExecutionContext commandContext) : IPipelineBehavior<TRequest, TResponse>

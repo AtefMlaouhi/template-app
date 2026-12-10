@@ -5,10 +5,6 @@ using Microsoft.AspNetCore.Authorization.Infrastructure;
 
 namespace Egma.Technical.Authorizations;
 
-/// <summary>
-/// Decorates <see cref="IAuthorizationService"/>: every authorization decision (endpoints, Hangfire dashboard, explicit
-/// checks) becomes an <c>authorize</c> span with the policies, the requirements, the result and the failure reasons.
-/// </summary>
 internal sealed class TracingAuthorizationService(IAuthorizationService inner) : IAuthorizationService
 {
     private const string FallbackPolicy = "(fallback)";
@@ -56,7 +52,6 @@ internal sealed class TracingAuthorizationService(IAuthorizationService inner) :
         return result;
     }
 
-    /// <summary>Policy names declared on the endpoint (the requirements overload does not receive them).</summary>
     private static string PoliciesOf(object? resource)
     {
         if (resource is not HttpContext { } httpContext || httpContext.GetEndpoint() is not { } endpoint)

@@ -10,10 +10,6 @@ using Domain.Items;
 using Domain.Tenants;
 using Marker;
 
-/// <summary>
-/// Business data. Implements the unit of work: <see cref="CommitAsync"/> saves this context and the MassTransit outbox
-/// in a single SQL transaction, so a message is only published if the data is committed.
-/// </summary>
 public sealed partial class AppDbContext(
     DbContextOptions<AppDbContext> options,
     IOptions<AppOptions> appOptions,

@@ -2,7 +2,6 @@ using System.Reflection;
 
 namespace Egma.Technical.Abstractions.Behaviors;
 
-/// <summary>Builds an error response for a pipeline whose response type is only known as <c>IErrorOr</c>.</summary>
 internal static class ErrorOrResponse<TResponse>
     where TResponse : IErrorOr
 {

@@ -6,14 +6,8 @@ using StackExchange.Redis;
 
 namespace Egma.Technical.Redis;
 
-/// <summary>
-/// Extension methods for registering Redis services.
-/// </summary>
 public static class RedisServiceCollectionExtensions
 {
-    /// <summary>
-    /// Adds Redis connection and service to the dependency injection container.
-    /// </summary>
     /// <param name="services">The service collection</param>
     /// <param name="configuration">The configuration containing Redis settings</param>
     /// <param name="sectionName">The configuration section name (default: "Redis")</param>
@@ -42,9 +36,6 @@ public static class RedisServiceCollectionExtensions
         return services.AddRedis(options);
     }
 
-    /// <summary>
-    /// Adds Redis connection and service to the dependency injection container using provided options.
-    /// </summary>
     /// <param name="services">The service collection</param>
     /// <param name="options">The Redis connection options</param>
     /// <returns>The service collection for chaining</returns>

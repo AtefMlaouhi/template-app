@@ -5,11 +5,6 @@ namespace Egma.Technical.Authorizations;
 
 using Configurations;
 
-/// <summary>
-/// Normalizes Keycloak access tokens: client roles (<c>resource_access.&lt;client&gt;.roles</c>) and realm roles
-/// (<c>realm_access.roles</c>) become <see cref="AuthClaimTypes.Role"/> claims, and the configured user id claim is exposed
-/// as <see cref="AuthClaimTypes.UserId"/>.
-/// </summary>
 internal static class IdentityProviderClaims
 {
     internal static void Normalize(ClaimsIdentity identity, AuthOptions options)

@@ -2,22 +2,11 @@ using System.Diagnostics;
 
 namespace Egma.Technical.Observability;
 
-/// <summary>
-/// Adds OpenTelemetry observability enhancements for MassTransit → RabbitMQ interactions.
-/// Tags outgoing messages with RabbitMQ-specific metadata to distinguish them in traces.
-/// 
-/// This is implemented via an ActivityListener that intercepts all MassTransit-related activities
-/// and enriches them with RabbitMQ-specific tags and metadata.
-/// </summary>
 internal static class MassTransitRabbitMqObservability
 {
     private const string MassTransitSourceName = "MassTransit";
     private const string RabbitMqClientSourceName = "RabbitMQ.Client";
 
-    /// <summary>
-    /// Registers a global ActivityListener that tags MassTransit activities with RabbitMQ metadata.
-    /// Call this once during application startup in WebApplicationBuilder configuration.
-    /// </summary>
     internal static ActivityListener AddMassTransitRabbitMqObservability()
     {
         var listener = new ActivityListener
@@ -40,9 +29,6 @@ internal static class MassTransitRabbitMqObservability
         return listener;
     }
 
-    /// <summary>
-    /// Enrich MassTransit activities with RabbitMQ context tags.
-    /// </summary>
     private static void EnrichMassTransitActivity(Activity activity)
     {
         // Extract operation type from activity name or operation field
@@ -81,9 +67,6 @@ internal static class MassTransitRabbitMqObservability
         }
     }
 
-    /// <summary>
-    /// Enrich RabbitMQ client activities to mark them as belonging to RabbitMQ peer service.
-    /// </summary>
     private static void EnrichRabbitMqActivity(Activity activity)
     {
         // Mark as RabbitMQ peer service

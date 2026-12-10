@@ -2,9 +2,6 @@ namespace Egma.Technical.Abstractions.Messaging.DomainEvents;
 
 using Egma.Technical.Domain.Core.Interfaces;
 
-/// <summary>
-/// Handles a domain event directly; the MediatR plumbing (<see cref="DomainEventNotification{TDomainEvent}"/>) is bridged here.
-/// </summary>
 /// <remarks>
 /// Domain event handlers run inside <c>SaveChangesAsync</c>, in the database transaction and <b>before</b> the commit.
 /// Anything they do must therefore be rolled back with it:

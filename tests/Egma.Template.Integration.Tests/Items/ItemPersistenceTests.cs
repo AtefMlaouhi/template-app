@@ -12,10 +12,6 @@ using Testcontainers.MsSql;
 
 namespace Egma.Template.Integration.Tests.Items;
 
-/// <summary>
-/// Real SQL Server: a command goes through the whole pipeline (validation, transaction, domain events, outbox) and every
-/// published message is archived by the trigger created by the MassTransit migration.
-/// </summary>
 public sealed class ItemPersistenceTests : IAsyncLifetime
 {
     private readonly MsSqlContainer _sqlServer = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")

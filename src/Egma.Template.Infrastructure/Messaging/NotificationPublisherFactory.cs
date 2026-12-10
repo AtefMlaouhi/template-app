@@ -5,10 +5,6 @@ namespace Egma.Template.Infrastructure.Messaging;
 
 using Technical.Messaging.Notifications;
 
-/// <summary>
-/// Factory for creating NotificationPublisher with proper bus endpoint resolution.
-/// Handles MultiBus pattern where RabbitMQ is for internal and Azure Service Bus is for external.
-/// </summary>
 internal sealed class NotificationPublisherFactory : INotificationPublisher
 {
     private readonly IPublishEndpoint _internalEndpoint;
