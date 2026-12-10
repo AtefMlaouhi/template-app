@@ -12,10 +12,11 @@ namespace Egma.Technical.Tests.Extensions.Pages;
 public class WelcomePageTests
 {
     [Theory]
-    [InlineData(true, false, false)]
-    [InlineData(false, true, false)]
-    [InlineData(false, false, true)]
-    public void PageBuilder_RendersEachOptionalLinkIndependently(bool api, bool jobs, bool health)
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(false, false, false, true)]
+    public void PageBuilder_RendersEachOptionalLinkIndependently(bool api, bool jobs, bool health, bool healthDetails)
     {
         var options = new WelcomePageOptions
         {
@@ -26,6 +27,8 @@ public class WelcomePageTests
             options.JobsOptions = new PartialPageOptions { Path = "/jobs", Description = "Jobs" };
         if (health)
             options.HealthinessOptions = new PartialPageOptions { Path = "/health", Description = "Health" };
+        if (healthDetails)
+            options.HealthinessDetailsOptions = new PartialPageOptions { Path = "/health/details", Description = "Health details" };
         var page = HtmlWelcomePageBuilder.CreateHtml(options);
 
         var document = new HtmlDocument();
@@ -34,6 +37,10 @@ public class WelcomePageTests
         Assert.Equal(api, description.SelectSingleNode(".//a[@href='swagger']") is not null);
         Assert.Equal(jobs, description.SelectSingleNode(".//a[@href='/jobs']") is not null);
         Assert.Equal(health, description.SelectSingleNode(".//a[@href='/health']") is not null);
+        var details = description.SelectSingleNode(".//a[@href='/health/details']");
+        Assert.Equal(healthDetails, details is not null);
+        if (healthDetails)
+            Assert.Equal("Health details", details!.InnerText);
     }
 
     [Fact]
