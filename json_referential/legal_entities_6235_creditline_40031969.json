@@ -1,0 +1,282 @@
+{
+  "id": 40031969,
+  "previousId": 40028896,
+  "legalEntityAId": 6235,
+  "headOfficeAId": 2186,
+  "legalEntityBId": 12290538,
+  "headOfficeBId": 13512856,
+  "validationStatus": "VALID",
+  "validityDate": "2027-06-30T00:00:00",
+  "startDate": "2026-06-29T00:00:00",
+  "endDate": "2027-06-30T00:00:00",
+  "effectiveFrom": "2026-06-29T14:25:23",
+  "approvalDate": "2026-06-29T00:00:00",
+  "renewal": false,
+  "creditNotes": null,
+  "createdBy": "XXCRE1",
+  "modifiedBy": "XXCRE1",
+  "validatedBy": "XXCRE1",
+  "isEnabled": true,
+  "creditAmounts": [
+    {
+      "id": 5445212,
+      "creditLineId": 40031969,
+      "timeBucketId": 15,
+      "timeBucketName": "2Y",
+      "amount": 500.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445213,
+      "creditLineId": 40031969,
+      "timeBucketId": 16,
+      "timeBucketName": "3Y",
+      "amount": 500.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445214,
+      "creditLineId": 40031969,
+      "timeBucketId": 17,
+      "timeBucketName": "4Y",
+      "amount": 90.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445215,
+      "creditLineId": 40031969,
+      "timeBucketId": 18,
+      "timeBucketName": "5Y",
+      "amount": 25.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445216,
+      "creditLineId": 40031969,
+      "timeBucketId": 19,
+      "timeBucketName": "6Y",
+      "amount": 5.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445217,
+      "creditLineId": 40031969,
+      "timeBucketId": 20,
+      "timeBucketName": "7Y",
+      "amount": 0.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445218,
+      "creditLineId": 40031969,
+      "timeBucketId": 21,
+      "timeBucketName": "8Y",
+      "amount": 0.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445219,
+      "creditLineId": 40031969,
+      "timeBucketId": 22,
+      "timeBucketName": "9Y",
+      "amount": 0.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445220,
+      "creditLineId": 40031969,
+      "timeBucketId": 23,
+      "timeBucketName": "10Y",
+      "amount": 0.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445221,
+      "creditLineId": 40031969,
+      "timeBucketId": 24,
+      "timeBucketName": "11Y",
+      "amount": 0.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445222,
+      "creditLineId": 40031969,
+      "timeBucketId": 1,
+      "timeBucketName": "SPOT",
+      "amount": 150.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445223,
+      "creditLineId": 40031969,
+      "timeBucketId": 14,
+      "timeBucketName": "1Y",
+      "amount": 500.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445224,
+      "creditLineId": 40031969,
+      "timeBucketId": 2,
+      "timeBucketName": "1M",
+      "amount": 150.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445225,
+      "creditLineId": 40031969,
+      "timeBucketId": 14,
+      "timeBucketName": "1Y",
+      "amount": 150.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445226,
+      "creditLineId": 40031969,
+      "timeBucketId": 15,
+      "timeBucketName": "2Y",
+      "amount": 150.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445227,
+      "creditLineId": 40031969,
+      "timeBucketId": 16,
+      "timeBucketName": "3Y",
+      "amount": 150.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445228,
+      "creditLineId": 40031969,
+      "timeBucketId": 17,
+      "timeBucketName": "4Y",
+      "amount": 40.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445229,
+      "creditLineId": 40031969,
+      "timeBucketId": 18,
+      "timeBucketName": "5Y",
+      "amount": 3.5,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445230,
+      "creditLineId": 40031969,
+      "timeBucketId": 19,
+      "timeBucketName": "6Y",
+      "amount": 0.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445231,
+      "creditLineId": 40031969,
+      "timeBucketId": 20,
+      "timeBucketName": "7Y",
+      "amount": 0.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445232,
+      "creditLineId": 40031969,
+      "timeBucketId": 21,
+      "timeBucketName": "8Y",
+      "amount": 0.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445233,
+      "creditLineId": 40031969,
+      "timeBucketId": 22,
+      "timeBucketName": "9Y",
+      "amount": 0.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445234,
+      "creditLineId": 40031969,
+      "timeBucketId": 23,
+      "timeBucketName": "10Y",
+      "amount": 0.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445235,
+      "creditLineId": 40031969,
+      "timeBucketId": 24,
+      "timeBucketName": "11Y",
+      "amount": 0.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445236,
+      "creditLineId": 40031969,
+      "timeBucketId": 7,
+      "timeBucketName": "6M",
+      "amount": 150.0,
+      "measureLabel": "RP",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445238,
+      "creditLineId": 40031969,
+      "timeBucketId": 7,
+      "timeBucketName": "6M",
+      "amount": 500.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445239,
+      "creditLineId": 40031969,
+      "timeBucketId": 1,
+      "timeBucketName": "SPOT",
+      "amount": 500.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    },
+    {
+      "id": 5445251,
+      "creditLineId": 40031969,
+      "timeBucketId": 2,
+      "timeBucketName": "1M",
+      "amount": 500.0,
+      "measureLabel": "CVAR",
+      "measureType": "EFFECTIVE"
+    }
+  ],
+  "preDealCheck": {
+    "id": 222876,
+    "creditLineId": 40031969,
+    "status": "Enabled",
+    "threshold": 95,
+    "effectiveFrom": "2026-06-29T14:25:23",
+    "maxMaturityDate": null
+  }
+}

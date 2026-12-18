@@ -22,6 +22,7 @@ public class AuthTokenRepositoryTests
         {
             Assert.Equal(HttpMethod.Post, request.Method);
             Assert.Equal(tokenUrl, request.RequestUri!.AbsoluteUri);
+            Assert.Null(request.Headers.Authorization);
             Assert.Equal("application/x-www-form-urlencoded", request.Content!.Headers.ContentType!.MediaType);
             form = (await request.Content.ReadAsStringAsync(ct)).Split('&')
                 .Select(pair => pair.Split('=', 2))
@@ -50,6 +51,37 @@ public class AuthTokenRepositoryTests
         Assert.Equal("read write", form["scope"]);
         Assert.False(form.ContainsKey("username"));
         Assert.False(form.ContainsKey("password"));
+    }
+
+    [Fact]
+    public async Task GetAccessTokenAsync_UsesBasicAuthorizationWithoutCredentialsInForm()
+    {
+        using var provider = CreateProvider(new StubHandler(async (request, ct) =>
+        {
+            Assert.Equal("Basic", request.Headers.Authorization?.Scheme);
+            Assert.Equal(Convert.ToBase64String(Encoding.UTF8.GetBytes("client+%C3%A9:secret%2Bvalue")),
+                request.Headers.Authorization?.Parameter);
+            var form = (await request.Content!.ReadAsStringAsync(ct)).Split('&')
+                .Select(pair => pair.Split('=', 2))
+                .ToDictionary(pair => WebUtility.UrlDecode(pair[0]), pair => WebUtility.UrlDecode(pair[1]));
+            Assert.Equal("client_credentials", form["grant_type"]);
+            Assert.Equal("read write", form["scope"]);
+            Assert.False(form.ContainsKey("client_id"));
+            Assert.False(form.ContainsKey("client_secret"));
+            return TokenResponse("access-token");
+        }));
+        var configuration = Configuration(new()
+        {
+            ["clientId"] = "client \u00e9",
+            ["clientSecret"] = "secret+value",
+            ["scope"] = "read write",
+            ["useBasicAuthentication"] = "true"
+        });
+
+        var result = await Repository(provider).GetAccessTokenAsync(configuration);
+
+        Assert.False(result.IsError);
+        Assert.Equal("access-token", result.Value);
     }
 
     [Theory]
@@ -132,6 +164,7 @@ public class AuthTokenRepositoryTests
     [InlineData("clientId", "other-client")]
     [InlineData("clientSecret", "rotated-secret")]
     [InlineData("scope", "other-scope")]
+    [InlineData("useBasicAuthentication", "true")]
     public async Task GetAccessTokenAsync_IsolatesCacheByAuthenticationConfiguration(string key, string value)
     {
         var requests = 0;
@@ -260,6 +293,7 @@ public class AuthTokenRepositoryTests
     [InlineData("clientSecret", null, "OAuth2.InvalidClientSecret")]
     [InlineData("grant_type", "unsupported", "OAuth2.InvalidGrantType")]
     [InlineData("grant_type", "password", "OAuth2.InvalidGrantType")]
+    [InlineData("useBasicAuthentication", "invalid", "OAuth2.InvalidBasicAuthentication")]
     public async Task GetAccessTokenAsync_RejectsInvalidConfigurationBeforeSending(string key, string? value, string errorCode)
     {
         var requests = 0;

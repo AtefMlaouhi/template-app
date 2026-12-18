@@ -1,12 +1,16 @@
 using System.IdentityModel.Tokens.Jwt;
-using System.Net.Http.Json;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
-using Egma.Technical.Abstractions.ExternalServices;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Egma.Technical.ExternalServices;
+
+using Abstractions.ExternalServices;
+
 
 public sealed class AuthTokenRepository(
     IHttpClientFactory httpClientFactory,
@@ -76,17 +80,26 @@ public sealed class AuthTokenRepository(
     {
         var body = new Dictionary<string, string>
         {
-            ["grant_type"] = request.GrantType,
-            ["client_id"] = request.ClientId,
-            ["client_secret"] = request.ClientSecret
+            ["grant_type"] = request.GrantType
         };
+        if (!request.UseBasicAuthentication)
+        {
+            body["client_id"] = request.ClientId;
+            body["client_secret"] = request.ClientSecret;
+        }
         if (!string.IsNullOrWhiteSpace(request.Scope))
             body["scope"] = request.Scope;
 
         using var client = httpClientFactory.CreateClient(httpClientName);
-        using var content = new FormUrlEncodedContent(body);
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, request.TokenUrl)
+        {
+            Content = new FormUrlEncodedContent(body)
+        };
+        if (request.UseBasicAuthentication)
+            httpRequest.Headers.Authorization = CreateBasicAuthorizationHeader(request);
+
         var requestedAt = timeProvider.GetUtcNow();
-        using var response = await client.PostAsync(request.TokenUrl, content, cancellationToken);
+        using var response = await client.SendAsync(httpRequest, cancellationToken);
         if (!response.IsSuccessStatusCode)
             return Error.Failure("OAuth2.TokenRequestFailed", $"The OAuth2 server answered {(int)response.StatusCode}.");
         var token = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken);
@@ -95,6 +108,15 @@ public sealed class AuthTokenRepository(
 
         return GetExpiration(token, requestedAt)
             .Then<string>(expiresAt => CacheToken(token, expiresAt, cacheKey));
+    }
+
+    private static AuthenticationHeaderValue CreateBasicAuthorizationHeader(TokenRequest request)
+    {
+        var password = new NetworkCredential(string.Empty, request.ClientSecret).Password;
+        var encodedId = WebUtility.UrlEncode(request.ClientId);
+        var encodedPassword = WebUtility.UrlEncode(password);
+        var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{encodedId}:{encodedPassword}"));
+        return new AuthenticationHeaderValue("Basic", basic);
     }
 
     private ErrorOr<string> CacheToken(TokenResponse token, DateTimeOffset expiresAt, object cacheKey)
@@ -145,12 +167,19 @@ public sealed class AuthTokenRepository(
         if (string.IsNullOrWhiteSpace(clientSecret))
             return Error.Validation("OAuth2.InvalidClientSecret", "OAuth2 clientSecret is required.");
 
+        var useBasicAuthenticationValue = configuration["useBasicAuthentication"];
+        var useBasicAuthentication = false;
+        if (useBasicAuthenticationValue is not null
+            && !bool.TryParse(useBasicAuthenticationValue, out useBasicAuthentication))
+            return Error.Validation("OAuth2.InvalidBasicAuthentication", "OAuth2 useBasicAuthentication must be true or false.");
+
         return new TokenRequest(
             uri,
             grantType,
             clientId,
             clientSecret,
-            configuration["scope"]);
+            configuration["scope"],
+            useBasicAuthentication);
     }
 
     private static ErrorOr<DateTimeOffset> GetExpiration(TokenResponse response, DateTimeOffset requestedAt)

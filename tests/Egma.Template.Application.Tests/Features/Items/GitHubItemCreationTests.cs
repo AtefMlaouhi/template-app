@@ -55,7 +55,8 @@ public sealed class GitHubItemCreationTests
                 "unavailable" => HttpStatusCode.ServiceUnavailable,
                 "rate-limited" => HttpStatusCode.TooManyRequests,
                 _ => HttpStatusCode.OK
-            }) { Content = new StringContent("sensitive-response-body") });
+            })
+            { Content = new StringContent("sensitive-response-body") });
         }, logger);
         using var scope = provider.CreateScope();
         using var correlation = CorrelationContext.Begin("create-item-correlation");
@@ -118,7 +119,7 @@ public sealed class GitHubItemCreationTests
         using var scope = provider.CreateScope();
 
         using var response = await scope.ServiceProvider.GetRequiredService<IGitHubApi>()
-            .GetRepositoryAsync(CancellationToken.None);
+            .GetAccountsAsync(CancellationToken.None);
 
         Assert.False(response.IsSuccessStatusCode);
         Assert.Equal(timeout ? HttpStatusCode.GatewayTimeout : HttpStatusCode.BadGateway, response.StatusCode);

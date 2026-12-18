@@ -5,11 +5,13 @@ internal sealed class TokenRequest(
     string grantType,
     string clientId,
     string clientSecret,
-    string? scope)
+    string? scope,
+    bool useBasicAuthentication)
 {
     public Uri TokenUrl { get; } = tokenUrl;
     public string GrantType { get; } = grantType;
     public string ClientId { get; } = clientId;
     public string ClientSecret { get; } = clientSecret;
     public string? Scope { get; } = scope;
+    public bool UseBasicAuthentication { get; } = useBasicAuthentication;
 }

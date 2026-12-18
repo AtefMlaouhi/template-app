@@ -189,6 +189,7 @@ token endpoints; the services' business API clients remain independent.
         "grant_type": "client_credentials",
         "clientId": "partner-client",
         "clientSecret": "",
+        "useBasicAuthentication": false,
         "scope": "partner.read"
       }
     }
@@ -204,6 +205,11 @@ control. Use HTTPS for token endpoints outside local development.
   `Egma.Technical.OAuth2`. Empty or whitespace-only names are rejected.
 - `grant_type` defaults to `client_credentials`. An explicit `client_credentials`
   value is also supported; no other grant types are supported.
+- `useBasicAuthentication` defaults to `false`, sending `client_id` and
+  `client_secret` in the form. Set it to `true` to send
+  `Authorization: Basic <base64>` instead, using UTF-8 bytes of
+  `clientId:clientSecret` after form-encoding each value separately. The
+  credentials are then omitted from the form.
 - `scope` is optional.
 
 ### GitHub client-credentials demonstration
@@ -241,7 +247,8 @@ application logs token/API failures and continues creating the item.
 - HTTP request duration is deducted from the `expires_in` cache lifetime.
 - Tokens with at most 10 seconds remaining are returned but not cached.
 - Cache entries are isolated by HTTP client name, token endpoint, grant, client
-  credentials and scope. Authentication configuration is hashed in cache keys.
+  credentials, authentication mode and scope. Authentication configuration is
+  hashed in cache keys.
 - A `SemaphoreSlim` serializes acquisition and renewal. The cache is checked again
   after acquiring the lock, so waiting callers reuse the newly acquired token.
 - Renewal happens on demand, using the configured grant, not through a background
@@ -265,6 +272,7 @@ across application instances.
 | ------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------- |
 | `OAuth2.InvalidHttpClientName`, `OAuth2.InvalidTokenUrl`, `OAuth2.InvalidGrantType` | Validation | Invalid client selection, URL or grant                  |
 | `OAuth2.InvalidClientId`, `OAuth2.InvalidClientSecret`                              | Validation | Missing client credentials                              |
+| `OAuth2.InvalidBasicAuthentication`                                                 | Validation | Invalid Basic authentication option                      |
 | `OAuth2.TokenRequestFailed`                                                         | Failure    | The token endpoint returned a non-success HTTP status   |
 | `OAuth2.Unavailable`                                                                | Failure    | The token endpoint could not be reached                 |
 | `OAuth2.Timeout`                                                                    | Failure    | The HTTP request timed out without caller cancellation  |
