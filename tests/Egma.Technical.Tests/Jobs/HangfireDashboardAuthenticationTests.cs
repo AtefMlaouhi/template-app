@@ -187,6 +187,7 @@ public sealed class HangfireDashboardAuthenticationTests
             ["Auth:Authority"] = "http://localhost:8084/realms/test",
             ["Auth:Audience"] = "api://gems",
             ["Auth:ClientId"] = "test-client",
+            ["Auth:NameClaimType"] = "preferred_username",
             ["Auth:RequireHttpsMetadata"] = "false"
         });
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

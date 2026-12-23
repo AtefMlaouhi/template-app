@@ -54,14 +54,14 @@ public class HealthCheckConfigurationTests
         var builder = CreateBuilder(new Dictionary<string, string?>
         {
             ["UseFake"] = "true",
-            ["HealthChecks:Redis:Enabled"] = "true",
-            ["ConnectionStrings:Redis"] = ""
+            ["Redis:Enabled"] = "true",
+            ["Redis:ConnectionString"] = ""
         });
 
         var exception = Assert.Throws<InvalidOperationException>(
             () => builder.AddInfrastructure(builder.Configuration));
 
-        Assert.Contains("ConnectionStrings:Redis", exception.Message);
+        Assert.Contains("Redis:ConnectionString", exception.Message);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class HealthCheckConfigurationTests
             ["UseFake"] = "true",
             ["ConnectionStrings:Default"] = "Server=localhost;Database=egma;",
             ["HealthChecks:Database:Enabled"] = "false",
-            ["HealthChecks:Redis:Enabled"] = "false",
+            ["Redis:Enabled"] = "false",
             ["HealthChecks:RabbitMq:Enabled"] = "false"
         });
 
@@ -83,6 +83,7 @@ public class HealthCheckConfigurationTests
         await using var provider = builder.Services.BuildServiceProvider();
         var registrations = provider.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations;
         Assert.DoesNotContain(registrations, registration => registration.Name == "database");
+        Assert.DoesNotContain(registrations, registration => registration.Name == "redis");
         Assert.Contains(registrations, registration => registration.Name == "rabbitmq");
     }
 
@@ -93,8 +94,9 @@ public class HealthCheckConfigurationTests
         {
             ["UseFake"] = "true",
             ["ConnectionStrings:Default"] = "Server=localhost;Database=egma;",
-            ["ConnectionStrings:Redis"] = "localhost:6379,abortConnect=false",
-            ["HealthChecks:Redis:Enabled"] = "true"
+            ["Redis:ConnectionString"] = "localhost:6379,abortConnect=false",
+            ["Redis:Enabled"] = "true",
+            ["Redis:HealthCheckName"] = "redis"
         });
 
         builder.AddInfrastructure(builder.Configuration);
@@ -111,6 +113,8 @@ public class HealthCheckConfigurationTests
         var builder = WebApplication.CreateBuilder();
         builder.Configuration["ExternalServices:GitHub:BaseUrl"] = "https://api.github.com";
         builder.Configuration["ExternalServices:GitHub:OAuth2:httpClientName"] = "Egma.Technical.OAuth2";
+        builder.Configuration["Redis:Enabled"] = "false";
+        builder.Configuration["Redis:ConnectionString"] = "localhost:6379";
         foreach (var (key, value) in settings)
             builder.Configuration[key] = value;
         return builder;

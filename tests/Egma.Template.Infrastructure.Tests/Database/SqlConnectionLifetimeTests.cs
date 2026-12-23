@@ -19,6 +19,8 @@ public class SqlConnectionLifetimeTests
         builder.Configuration["ExternalServices:GitHub:BaseUrl"] = "https://api.github.com";
         builder.Configuration["ExternalServices:GitHub:OAuth2:httpClientName"] = "Egma.Technical.OAuth2";
         builder.Configuration["ConnectionStrings:Default"] = "Server=localhost;Database=egma;";
+        builder.Configuration["Redis:Enabled"] = "false";
+        builder.Configuration["Redis:ConnectionString"] = "localhost:6379";
         builder.AddInfrastructure(builder.Configuration);
         builder.Services.AddSingleton(Substitute.For<IPublisher>());
 
