@@ -106,6 +106,7 @@ public static partial class ServiceCollectionExtensions
             });
 
             configurator.AddConsumer<ItemCreatedConsumer>();
+            configurator.AddConsumer<AzureServiceBusRelayConsumer>();
 
             // Every consumer endpoint: limited retries, then inbox/outbox
             configurator.AddConfigureEndpointsCallback((context, _, endpoint) =>
@@ -168,7 +169,7 @@ public static partial class ServiceCollectionExtensions
             });
         });
 
-        services.AddScoped<IIntegrationEventPublisher, MassTransitMultiBusEventPublisher>();
+        services.AddScoped<IIntegrationEventPublisher, MassTransitIntegrationEventPublisher>();
         services.AddScoped<IOutboxArchiveStore, MassTransitOutboxArchiveStore>();
         services.AddSingleton<IOutboxReplayMessageRegistry, OutboxReplayMessageRegistry>();
         services.AddScoped<OutboxReplayService>();
@@ -176,8 +177,7 @@ public static partial class ServiceCollectionExtensions
         // Register notification publishing and consumer configuration
         services.AddNotificationPublishing();
         
-        // Register factory to resolve notifications with proper bus endpoint resolution
-        services.AddScoped<INotificationPublisher>(sp => NotificationPublisherFactory.Create(sp));
+        services.AddScoped<INotificationPublisher, NotificationPublisher>();
         
         // Register notification publishing job for Hangfire
         services.AddNotificationPublishingJob(configuration);

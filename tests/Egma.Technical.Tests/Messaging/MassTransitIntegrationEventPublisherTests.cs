@@ -56,31 +56,23 @@ public class MassTransitIntegrationEventPublisherTests
     }
 
     [Theory]
-    [InlineData(EventDestination.Internal)]
-    [InlineData(EventDestination.Both)]
-    public async Task PublishAsync_WithSupportedDestinationPublishes(EventDestination destination)
+    [InlineData(EventDestination.Internal, 1, 0)]
+    [InlineData(EventDestination.External, 0, 1)]
+    [InlineData(EventDestination.Both, 1, 1)]
+    public async Task PublishAsync_RoutesExternalDestinationsThroughTheRelayEnvelope(
+        EventDestination destination, int published, int relayed)
     {
         var endpoint = Substitute.For<IPublishEndpoint>();
         var message = new IntegrationEvent(Guid.NewGuid());
+        var envelopes = new List<ExternalBusMessage>();
+        await endpoint.Publish(Arg.Do<ExternalBusMessage>(envelopes.Add), CancellationToken.None);
 
         await new MassTransitIntegrationEventPublisher(endpoint)
             .PublishAsync(message, destination, CancellationToken.None);
 
-        await endpoint.Received(1).Publish(message, CancellationToken.None);
-    }
-
-    [Fact]
-    public async Task PublishAsync_WithExternalDestinationThrows()
-    {
-        var endpoint = Substitute.For<IPublishEndpoint>();
-        var message = new IntegrationEvent(Guid.NewGuid());
-
-        var exception = await Assert.ThrowsAsync<NotSupportedException>(
-            () => new MassTransitIntegrationEventPublisher(endpoint)
-                .PublishAsync(message, EventDestination.External, CancellationToken.None));
-
-        Assert.Contains("MultiBus", exception.Message);
-        Assert.Empty(endpoint.ReceivedCalls());
+        await endpoint.Received(published).Publish(message, CancellationToken.None);
+        Assert.Equal(relayed, envelopes.Count);
+        Assert.All(envelopes, envelope => Assert.Equal((message, typeof(IntegrationEvent)), envelope.Read()));
     }
 
     [Fact]

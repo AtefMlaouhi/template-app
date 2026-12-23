@@ -1,18 +1,48 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using Egma.Template.Application.Abstractions.ExternalServices;
 
 namespace Egma.Template.Infrastructure.ExternalServices.GitHub;
 
 internal sealed class GitHubService(IGitHubApi api) : IGitHubService
 {
+    private const int LegalEntityId = 70;
+    private const int PartyId = 13537598;
+
     public async Task TryGetRepositoryAsync(CancellationToken cancellationToken)
     {
-        using var response = await api.GetAccountsAsync(cancellationToken);
-        List<Account> account = await response.Content.ReadFromJsonAsync<List<Account>>(cancellationToken);
-        using var response1 = await api.GetLegalEntitiesAsync(cancellationToken);
-        using var response2 = await api.GetLegalEntityAsync(70, cancellationToken); // Example with ID 1
-        using var response3 = await api.GetPartiesAsync(cancellationToken);
-        using var response4 = await api.GetPartyAsync(13537598, cancellationToken); // Example with ID 1
+        using var accountsResponse = await api.GetAccountsAsync(cancellationToken);
+        if (!accountsResponse.IsSuccessStatusCode)
+            return;
+        List<Account> accounts = await ReadAccountsAsync(accountsResponse, cancellationToken);
+
+        Func<Task<HttpResponseMessage>>[] remainingCalls =
+        [
+            () => api.GetLegalEntitiesAsync(cancellationToken),
+            () => api.GetLegalEntityAsync(LegalEntityId, cancellationToken),
+            () => api.GetPartiesAsync(cancellationToken),
+            () => api.GetPartyAsync(PartyId, cancellationToken)
+        ];
+        foreach (var call in remainingCalls)
+        {
+            using var response = await call();
+            // Failures are already logged by the shared handlers: stop instead of calling an unavailable service again.
+            if (!response.IsSuccessStatusCode)
+                return;
+        }
+    }
+
+    private static async Task<List<Account>> ReadAccountsAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<List<Account>>(cancellationToken) ?? [];
+        }
+        catch (Exception exception) when (exception is JsonException or NotSupportedException)
+        {
+            // An unreadable payload must not block item creation.
+            return [];
+        }
     }
 }
 

@@ -221,16 +221,15 @@ The application GitHub example uses this same `OAuth2` section under
 The GitHub configuration selects a three-second timeout for the shared
 `ExternalServiceErrorHandler` automatically installed by `AddExternalService`.
 There is no GitHub-specific error handler. Because this API returns
-`HttpResponseMessage`, `GitHubService` only sends the request and disposes the
-response; logged HTTP/token/transport failures do not block item creation.
-Localhost uses the local Keycloak token endpoint for the realm in `Auth:Authority`,
-the confidential service-account client `egma-external-services-demo`, and the
-named token HTTP client `githubApi`. No additional scope is required.
-The client must have client authentication and service accounts enabled, with
-standard, implicit and direct access grant flows disabled. Recreate this client
-if resetting the local Keycloak realm. Store its client secret in
-`appsettings.Localhost.secrets.json` at
-`ExternalServices:GitHub:OAuth2:clientSecret`.
+`HttpResponseMessage`, `GitHubService` sends five requests in sequence
+(`/accounts`, `/legalentities`, `/legalentities/{id}`, `/parties`,
+`/parties/{id}`) and disposes the responses. It stops at the first unsuccessful
+response instead of calling an unavailable service again; logged
+HTTP/token/transport failures and unreadable payloads do not block item creation.
+Localhost targets the third-party referential and acquires its token with HTTP
+Basic authentication (`UseBasicAuthentication`) through the named token HTTP
+client `githubApi`. Store the client credentials in
+`appsettings.Localhost.secrets.json` under `ExternalServices:GitHub:OAuth2`.
 Other environments require their own provider settings and matching secrets.
 
 GitHub itself does not support the `client_credentials` grant and does not trust

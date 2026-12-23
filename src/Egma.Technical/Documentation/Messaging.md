@@ -79,26 +79,38 @@ public enum EventDestination
 }
 ```
 
-### 3. **MassTransitMultiBusEventPublisher**
-Routes events to multiple buses based on destination:
+### 3. **MassTransitIntegrationEventPublisher**
+Routes events based on destination. Every message is written to the outbox, so
+every message is archived, whatever its destination:
 
 ```csharp
-public sealed class MassTransitMultiBusEventPublisher : IIntegrationEventPublisher
+public sealed class MassTransitIntegrationEventPublisher(IPublishEndpoint publishEndpoint) : IIntegrationEventPublisher
 {
-    // Publishes to RabbitMQ, Azure Service Bus, or both
     public Task PublishAsync<T>(T integrationEvent, EventDestination destination, CancellationToken ct)
         where T : class, IIntegrationEventMarker
-    {
-        return destination switch
+        => destination switch
         {
-            EventDestination.Internal => PublishToRabbitMq(integrationEvent, ct),
-            EventDestination.External => PublishToAzureServiceBus(integrationEvent, ct),
-            EventDestination.Both => PublishToBoth(integrationEvent, ct),
+            EventDestination.Internal => publishEndpoint.Publish(integrationEvent, ct),
+            EventDestination.External => publishEndpoint.Publish(ExternalBusMessage.From(integrationEvent), ct),
+            EventDestination.Both => Task.WhenAll(
+                publishEndpoint.Publish(integrationEvent, ct),
+                publishEndpoint.Publish(ExternalBusMessage.From(integrationEvent), ct)),
             _ => throw new ArgumentOutOfRangeException(nameof(destination))
         };
-    }
 }
 ```
+
+External messages are wrapped in an `ExternalBusMessage` envelope. The envelope
+is delivered through RabbitMQ to a relay consumer of the application, which
+publishes the original message on the external bus (the template's
+`AzureServiceBusRelayConsumer` targets Azure Service Bus). `NotificationPublisher`
+applies the same routing to notifications.
+
+- Only `IIntegrationEventMarker` and `INotification` types are relayed, and they
+  must round-trip through `System.Text.Json`.
+- Delivery to the external bus is **at least once**: a retry after a failure can
+  publish a message again, so external consumers must be idempotent.
+- No other class may publish on a bus: the architecture tests enforce it.
 
 ### 4. **OutboxArchive**
 Archives outbox messages after processing.

@@ -8,6 +8,11 @@ This system implements intelligent routing of MassTransit notifications based on
 - **External**: Passes through Azure Service Bus (external integration)
 - **Both**: Sent on both transports
 
+`NotificationPublisher` writes every notification to the outbox, so all of them
+are archived. External notifications are wrapped in an `ExternalBusMessage`
+envelope and relayed to the external bus by the application; that delivery is at
+least once, so external consumers must be idempotent.
+
 ## 📁 Structure
 
 Each class/interface/enum has **its own file** (1 file = 1 type):

@@ -21,6 +21,15 @@ namespace Egma.Template.Application.Tests.Features.Items;
 
 public sealed class GitHubItemCreationTests
 {
+    private static readonly string[] ReferentialUrls =
+    [
+        "https://api.github.com/accounts",
+        "https://api.github.com/legalentities",
+        "https://api.github.com/legalentities/70",
+        "https://api.github.com/parties",
+        "https://api.github.com/parties/13537598"
+    ];
+
     [Theory]
     [InlineData("success")]
     [InlineData("unavailable")]
@@ -31,13 +40,14 @@ public sealed class GitHubItemCreationTests
     public async Task Create_CallsAuthenticatedGitHubBeforeAddingItem_AndCommitsRegardlessOfGitHubOutcome(string outcome)
     {
         var events = new List<string>();
+        var urls = new List<string>();
         var logger = Substitute.For<ILogger>();
         logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
         using var provider = CreateProvider((request, cancellationToken) =>
         {
             events.Add("github");
+            urls.Add(request.RequestUri!.AbsoluteUri);
             Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal("https://api.github.com/repos/dotnet/runtime", request.RequestUri!.AbsoluteUri);
             Assert.Null(request.Content);
             Assert.Equal("Bearer", request.Headers.Authorization!.Scheme);
             Assert.Equal("github-test-access-token", request.Headers.Authorization.Parameter);
@@ -87,7 +97,10 @@ public sealed class GitHubItemCreationTests
         Assert.Equal("Apple", result.Value.Name);
         Assert.Equal("sensitive item description", result.Value.Description);
         Assert.Equal(createdAt, result.Value.CreatedAt);
-        Assert.Equal(new[] { "github", "add", "commit" }, events);
+        // Every referential call succeeds or the service stops at the first failure; the item is created either way.
+        var expectedUrls = outcome == "success" ? ReferentialUrls : ReferentialUrls[..1];
+        Assert.Equal(expectedUrls, urls);
+        Assert.Equal(Enumerable.Repeat("github", expectedUrls.Length).Concat(["add", "commit"]), events);
         await repository.Received(1).AddAsync(Arg.Any<Item>(), Arg.Any<CancellationToken>());
         await unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
         var warnings = logger.ReceivedCalls().Where(call => call.GetMethodInfo().Name == "Log"
@@ -123,7 +136,7 @@ public sealed class GitHubItemCreationTests
 
         Assert.False(response.IsSuccessStatusCode);
         Assert.Equal(timeout ? HttpStatusCode.GatewayTimeout : HttpStatusCode.BadGateway, response.StatusCode);
-        Assert.Equal("https://api.github.com/repos/dotnet/runtime", response.RequestMessage!.RequestUri!.AbsoluteUri);
+        Assert.Equal(ReferentialUrls[0], response.RequestMessage!.RequestUri!.AbsoluteUri);
         Assert.Contains(logger.ReceivedCalls(), call => call.GetMethodInfo().Name == "Log"
             && Equals(call.GetArguments()[0], LogLevel.Warning));
     }
@@ -175,7 +188,7 @@ public sealed class GitHubItemCreationTests
         builder.Configuration.AddInMemoryCollection(GitHubConfiguration());
         builder.Services.AddMemoryCache();
         builder.AddInfrastructure(builder.Configuration);
-        var requests = 0;
+        var requests = new List<string>();
         var tokenRequests = 0;
         builder.Services.ConfigureAll<HttpClientFactoryOptions>(options =>
             options.HttpMessageHandlerBuilderActions.Add(handlerBuilder =>
@@ -186,9 +199,8 @@ public sealed class GitHubItemCreationTests
                         tokenRequests++;
                         return Task.FromResult(TokenResponse());
                     }
-                    Assert.Equal("https://api.github.com/repos/dotnet/runtime", request.RequestUri!.AbsoluteUri);
                     Assert.Equal("github-test-access-token", request.Headers.Authorization!.Parameter);
-                    requests++;
+                    requests.Add(request.RequestUri!.AbsoluteUri);
                     return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
                 })));
         using var provider = builder.Services.BuildServiceProvider();
@@ -196,7 +208,7 @@ public sealed class GitHubItemCreationTests
 
         await scope.ServiceProvider.GetRequiredService<IGitHubService>().TryGetRepositoryAsync(CancellationToken.None);
 
-        Assert.Equal(1, requests);
+        Assert.Equal(ReferentialUrls, requests);
         Assert.Equal(1, tokenRequests);
     }
 
@@ -255,7 +267,7 @@ public sealed class GitHubItemCreationTests
         await firstScope.ServiceProvider.GetRequiredService<IGitHubService>().TryGetRepositoryAsync(CancellationToken.None);
         await secondScope.ServiceProvider.GetRequiredService<IGitHubService>().TryGetRepositoryAsync(CancellationToken.None);
 
-        Assert.Equal(new[] { "token", "github", "github" }, events);
+        Assert.Equal(new[] { "token" }.Concat(Enumerable.Repeat("github", 2 * ReferentialUrls.Length)), events);
     }
 
     [Theory]

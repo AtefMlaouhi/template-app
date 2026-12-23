@@ -44,7 +44,8 @@ public sealed class EnvironmentConfigurationTests
             .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"), optional: false)
             .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Localhost.json"), optional: false);
 
-        Assert.Equal("https://api.github.com", configuration["ExternalServices:GitHub:BaseUrl"]);
+        Assert.True(Uri.TryCreate(configuration["ExternalServices:GitHub:BaseUrl"], UriKind.Absolute, out var baseUrl));
+        Assert.Equal(Uri.UriSchemeHttps, baseUrl.Scheme);
     }
 
     private static void AssertPlaceholders(JsonElement element)

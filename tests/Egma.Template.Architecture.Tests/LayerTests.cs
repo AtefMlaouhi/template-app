@@ -82,11 +82,15 @@ public class LayerTests : BaseTests
     public void OnlyOutboxBackedClasses_PublishOnTheBus_SoEveryPublishedMessageIsArchived()
     {
         // Messages are archived by a trigger on the outbox table: publishing through any other path skips the archive.
+        // The Azure relay only forwards messages it received from that outbox.
         string[] busEntryPoints = ["MassTransit.IBus", "MassTransit.IBusControl", "MassTransit.IPublishEndpoint", "MassTransit.ISendEndpointProvider"];
         string[] outboxBackedPublishers =
         [
             "Egma.Technical.Messaging.MassTransitIntegrationEventPublisher",
-            "Egma.Technical.Messaging.OutboxReplayService"
+            "Egma.Technical.Messaging.OutboxReplayService",
+            "Egma.Technical.Messaging.Notifications.NotificationPublisher",
+            "Egma.Template.Infrastructure.Messaging.IAzureBus",
+            "Egma.Template.Infrastructure.Messaging.Consumers.AzureServiceBusRelayConsumer"
         ];
 
         var publishers = Types.InAssemblies([ApplicationAssembly, InfrastructureAssembly, PresentationAssembly, TechnicalAssembly])
