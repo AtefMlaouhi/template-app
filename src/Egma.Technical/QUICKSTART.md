@@ -60,7 +60,6 @@ dotnet test
 | **Logging & Tracing** | [Documentation/Observability.md](./Documentation/Observability.md) |
 | **Traçabilité** | [Documentation/Correlation.md](./Documentation/Correlation.md) |
 | **Gestion Erreurs** | [Documentation/ExceptionHandling.md](./Documentation/ExceptionHandling.md) |
-| **Tests** | [/docs/REDIS_HEALTH_CHECK_TESTS.md](../../docs/REDIS_HEALTH_CHECK_TESTS.md) |
 
 ## 🔥 Cas d'Usage Rapides
 

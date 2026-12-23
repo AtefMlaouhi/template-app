@@ -123,7 +123,6 @@ app.Run();
 | 📊 **Observability** | OpenTelemetry, Logging, Tracing | [Observability.md](./Documentation/Observability.md) |
 | 🔗 **Correlation** | Traçabilité distribuée des requêtes | [Correlation.md](./Documentation/Correlation.md) |
 | ⚠️ **Exception Handling** | Gestion centralisée des exceptions | [ExceptionHandling.md](./Documentation/ExceptionHandling.md) |
-| 🧪 **Testing** | Redis Health Checks test coverage | [RedisHealthCheckTests.md](../../docs/REDIS_HEALTH_CHECK_TESTS.md) |
 
 ## 📋 Configuration Requise
 

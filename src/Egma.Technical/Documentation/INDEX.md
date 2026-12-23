@@ -354,7 +354,6 @@ graph TB
 
 ### Documentation
 - [Official Documentation](../README.md)
-- [Test Coverage Report](../../docs/REDIS_HEALTH_CHECK_TESTS.md)
 
 ### Dependencies
 - [StackExchange.Redis](https://stackexchange.github.io/StackExchange.Redis/)

@@ -327,8 +327,6 @@ health_checks_duration_ms{name="redis"} 15.5
 
 ## 🧪 Tests
 
-See: [Redis Health Check Tests](../../docs/REDIS_HEALTH_CHECK_TESTS.md)
-
 ```bash
 # Run Redis tests
 dotnet test --filter "RedisHealthCheckTests"
